@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import {
   normalizeCandidateUrl, classifySourceUrl, parseCandidateInput, validateBatch,
-  evaluateSourceRights, validateMediaHostAllowlist, canEnablePlayback,
+  evaluateSourceRights, evaluateVideoRights, validateMediaHostAllowlist, canEnablePlayback,
   redactDiagnostic, classifyProbeOutcome, createAuditEntry
 } from "../scripts/source-intake/validate.mjs";
 
@@ -80,12 +80,31 @@ test("verified metadata-only license enters review queue but never enables playb
   assert.equal(result.playbackEnabled, false);
 });
 
-test("distribution approval is still provider-level only; video-level approval is separately required", () => {
-  const provider = {...providerRights, permittedScopes:["official_embed"]};
-  assert.equal(evaluateSourceRights(provider).status, "APPROVED");
-  const video = {...providerRights, sourceUrl:"https://cdn.example.com/video/asset", permittedScopes:["official_embed"]};
-  assert.equal(canEnablePlayback({provider:{...provider,status:"APPROVED"},video:{...video,status:"PENDING_REVIEW"},use:"official_embed",territory:"VN"}), false);
-  assert.equal(canEnablePlayback({provider:{...provider,status:"APPROVED"},video:{...video,status:"APPROVED"},use:"official_embed",territory:"VN"}), true);
+test("distribution approval is provider-level only; each video needs its own evidence and legal approval", () => {
+  const providerInput = {...providerRights, permittedScopes:["official_embed"]};
+  const provider = {...providerInput, ...evaluateSourceRights(providerInput), providerRightsVerified:true};
+  assert.equal(provider.status, "APPROVED");
+  const videoInput = {
+    sourceContentId:"asset-001",
+    sourceUrl:"https://cdn.example.com/video/asset-001",
+    rightsHolder:"Example Rights Ltd",
+    licenseReference:"VIDEO-LIC-001",
+    rightsEvidenceUrl:"https://example.com/evidence/VIDEO-LIC-001",
+    territories:["VN"],
+    licenseExpiresAt:"2099-01-01T00:00:00Z",
+    permittedScopes:["official_embed"],
+    provenanceVerified:true,
+    performerAgeVerified:true,
+    performerConsentVerified:true,
+    manualReview:approvedDecision
+  };
+  const video = {...videoInput, ...evaluateVideoRights(videoInput)};
+  assert.equal(video.status, "APPROVED");
+  assert.equal(video.videoRightsVerified, true);
+  assert.equal(canEnablePlayback({provider,video:{...video,status:"PENDING_REVIEW"},use:"official_embed",territory:"VN"}), false);
+  assert.equal(canEnablePlayback({provider,video,use:"official_embed",territory:"VN"}), true);
+  assert.equal(evaluateVideoRights({...videoInput, performerConsentVerified:false}).status, "PENDING_REVIEW");
+  assert.equal(evaluateVideoRights({...videoInput, licenseExpiresAt:"2020-01-01T00:00:00Z"},{now:Date.parse("2026-12-01T00:00:00Z")}).status, "REJECTED");
 });
 
 test("media host allowlist uses exact hosts and rejects wildcard entries", () => {
