@@ -115,8 +115,8 @@ test("media host allowlist uses exact hosts and rejects wildcard entries", () =>
 });
 
 test("diagnostics redact bearer tokens, cookies and secret assignments", () => {
-  const output = redactDiagnostic("Authorization: Bearer abc123 token=xyz cookie: sid=secret");
-  assert.doesNotMatch(output, /abc123|xyz|sid=secret/);
+  const output = redactDiagnostic("Authorization: Bearer abc123 token=xyz cookie: sid=secret key=private-key");
+  assert.doesNotMatch(output, /abc123|xyz|sid=secret|private-key/);
   assert.match(output, /REDACTED/);
 });
 
@@ -127,8 +127,8 @@ test("upstream timeout/schema mismatch are represented only for authorized offic
 });
 
 test("audit entries retain decision evidence references without arbitrary payloads", () => {
-  const entry = createAuditEntry({sourceId:"src-1",action:"rights_review",actor:"reviewer",reason:"Evidence checked",status:"APPROVED",evidenceRefs:["case:1","case:1","https://evidence.example/doc?token=do-not-leak"]});
-  assert.deepEqual(entry.evidenceRefs, ["case:1","https://evidence.example/doc?token=[REDACTED]"]);
+  const entry = createAuditEntry({sourceId:"src-1",action:"rights_review",actor:"reviewer",reason:"Evidence checked",status:"APPROVED",evidenceRefs:["case:1","case:1","https://evidence.example/doc?token=do-not-leak","https://evidence.example/doc?key=do-not-leak"]});
+  assert.deepEqual(entry.evidenceRefs, ["case:1","https://evidence.example/doc?token=[REDACTED]","https://evidence.example/doc?key=[REDACTED]"]);
   assert.equal(entry.status, "APPROVED");
   assert.equal("token" in entry, false);
 });
@@ -161,6 +161,9 @@ test("rejects camelCase API secrets before any record can be emitted", () => {
   const result = validateBatch([{url:"https://api.example.com", apiKey:"never-store-this"}]);
   assert.equal(result.records.length, 0);
   assert.equal(result.errors[0].code, "secret_material_detected");
+  const endpointSecret = validateBatch([{url:"https://api.example.com",catalogEndpoint:"/api/list?key=private"}]);
+  assert.equal(endpointSecret.records.length, 0);
+  assert.equal(endpointSecret.errors[0].code, "secret_material_detected");
 });
 
 test("media host allowlist rejects non-HTTPS and credential-bearing URLs", () => {
