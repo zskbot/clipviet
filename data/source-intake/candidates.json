@@ -1,0 +1,916 @@
+{
+  "schemaVersion": 1,
+  "generatedFrom": "user-supplied candidate list",
+  "mode": "LOCAL_NORMALIZATION_ONLY_NO_NETWORK",
+  "summary": {
+    "inputCount": 31,
+    "uniqueCandidates": 31,
+    "websiteCandidates": 26,
+    "appleCmsApiCandidates": 5,
+    "verified": 0,
+    "approved": 0,
+    "published": 0,
+    "playbackEnabled": 0
+  },
+  "records": [
+    {
+      "sourceId": "candidate-001",
+      "sourceUrl": "https://hsex.men/list-1.htm",
+      "sourceType": "website_candidate",
+      "status": "PENDING_REVIEW",
+      "rightsStatus": "PENDING_REVIEW",
+      "evidence": {
+        "officialApiDocsUrl": null,
+        "rightsEvidenceRef": null,
+        "rightsHolder": null,
+        "licenseReference": null,
+        "territories": [],
+        "licenseStartsAt": null,
+        "licenseExpiresAt": null,
+        "permittedScopes": []
+      },
+      "authMode": "UNKNOWN",
+      "technical": {
+        "catalogEndpoint": null,
+        "detailEndpoint": null,
+        "schemaReference": null,
+        "pagination": null,
+        "rateLimit": null,
+        "mediaHostAllowlist": []
+      },
+      "quarantine": true,
+      "catalogWriteEnabled": false,
+      "playbackEnabled": false
+    },
+    {
+      "sourceId": "candidate-002",
+      "sourceUrl": "https://hsex.men/list-1000.htm",
+      "sourceType": "website_candidate",
+      "status": "PENDING_REVIEW",
+      "rightsStatus": "PENDING_REVIEW",
+      "evidence": {
+        "officialApiDocsUrl": null,
+        "rightsEvidenceRef": null,
+        "rightsHolder": null,
+        "licenseReference": null,
+        "territories": [],
+        "licenseStartsAt": null,
+        "licenseExpiresAt": null,
+        "permittedScopes": []
+      },
+      "authMode": "UNKNOWN",
+      "technical": {
+        "catalogEndpoint": null,
+        "detailEndpoint": null,
+        "schemaReference": null,
+        "pagination": null,
+        "rateLimit": null,
+        "mediaHostAllowlist": []
+      },
+      "quarantine": true,
+      "catalogWriteEnabled": false,
+      "playbackEnabled": false
+    },
+    {
+      "sourceId": "candidate-003",
+      "sourceUrl": "https://hsex.men/list-1.htm?sort=hot",
+      "sourceType": "website_candidate",
+      "status": "PENDING_REVIEW",
+      "rightsStatus": "PENDING_REVIEW",
+      "evidence": {
+        "officialApiDocsUrl": null,
+        "rightsEvidenceRef": null,
+        "rightsHolder": null,
+        "licenseReference": null,
+        "territories": [],
+        "licenseStartsAt": null,
+        "licenseExpiresAt": null,
+        "permittedScopes": []
+      },
+      "authMode": "UNKNOWN",
+      "technical": {
+        "catalogEndpoint": null,
+        "detailEndpoint": null,
+        "schemaReference": null,
+        "pagination": null,
+        "rateLimit": null,
+        "mediaHostAllowlist": []
+      },
+      "quarantine": true,
+      "catalogWriteEnabled": false,
+      "playbackEnabled": false
+    },
+    {
+      "sourceId": "candidate-004",
+      "sourceUrl": "https://sexonline.blog",
+      "sourceType": "website_candidate",
+      "status": "PENDING_REVIEW",
+      "rightsStatus": "PENDING_REVIEW",
+      "evidence": {
+        "officialApiDocsUrl": null,
+        "rightsEvidenceRef": null,
+        "rightsHolder": null,
+        "licenseReference": null,
+        "territories": [],
+        "licenseStartsAt": null,
+        "licenseExpiresAt": null,
+        "permittedScopes": []
+      },
+      "authMode": "UNKNOWN",
+      "technical": {
+        "catalogEndpoint": null,
+        "detailEndpoint": null,
+        "schemaReference": null,
+        "pagination": null,
+        "rateLimit": null,
+        "mediaHostAllowlist": []
+      },
+      "quarantine": true,
+      "catalogWriteEnabled": false,
+      "playbackEnabled": false
+    },
+    {
+      "sourceId": "candidate-005",
+      "sourceUrl": "https://sexvn.co/sex-trung-quoc",
+      "sourceType": "website_candidate",
+      "status": "PENDING_REVIEW",
+      "rightsStatus": "PENDING_REVIEW",
+      "evidence": {
+        "officialApiDocsUrl": null,
+        "rightsEvidenceRef": null,
+        "rightsHolder": null,
+        "licenseReference": null,
+        "territories": [],
+        "licenseStartsAt": null,
+        "licenseExpiresAt": null,
+        "permittedScopes": []
+      },
+      "authMode": "UNKNOWN",
+      "technical": {
+        "catalogEndpoint": null,
+        "detailEndpoint": null,
+        "schemaReference": null,
+        "pagination": null,
+        "rateLimit": null,
+        "mediaHostAllowlist": []
+      },
+      "quarantine": true,
+      "catalogWriteEnabled": false,
+      "playbackEnabled": false
+    },
+    {
+      "sourceId": "candidate-006",
+      "sourceUrl": "https://buomtv.biz",
+      "sourceType": "website_candidate",
+      "status": "PENDING_REVIEW",
+      "rightsStatus": "PENDING_REVIEW",
+      "evidence": {
+        "officialApiDocsUrl": null,
+        "rightsEvidenceRef": null,
+        "rightsHolder": null,
+        "licenseReference": null,
+        "territories": [],
+        "licenseStartsAt": null,
+        "licenseExpiresAt": null,
+        "permittedScopes": []
+      },
+      "authMode": "UNKNOWN",
+      "technical": {
+        "catalogEndpoint": null,
+        "detailEndpoint": null,
+        "schemaReference": null,
+        "pagination": null,
+        "rateLimit": null,
+        "mediaHostAllowlist": []
+      },
+      "quarantine": true,
+      "catalogWriteEnabled": false,
+      "playbackEnabled": false
+    },
+    {
+      "sourceId": "candidate-007",
+      "sourceUrl": "https://buomtv.biz/video",
+      "sourceType": "website_candidate",
+      "status": "PENDING_REVIEW",
+      "rightsStatus": "PENDING_REVIEW",
+      "evidence": {
+        "officialApiDocsUrl": null,
+        "rightsEvidenceRef": null,
+        "rightsHolder": null,
+        "licenseReference": null,
+        "territories": [],
+        "licenseStartsAt": null,
+        "licenseExpiresAt": null,
+        "permittedScopes": []
+      },
+      "authMode": "UNKNOWN",
+      "technical": {
+        "catalogEndpoint": null,
+        "detailEndpoint": null,
+        "schemaReference": null,
+        "pagination": null,
+        "rateLimit": null,
+        "mediaHostAllowlist": []
+      },
+      "quarantine": true,
+      "catalogWriteEnabled": false,
+      "playbackEnabled": false
+    },
+    {
+      "sourceId": "candidate-008",
+      "sourceUrl": "https://buomtv.biz/latest/all",
+      "sourceType": "website_candidate",
+      "status": "PENDING_REVIEW",
+      "rightsStatus": "PENDING_REVIEW",
+      "evidence": {
+        "officialApiDocsUrl": null,
+        "rightsEvidenceRef": null,
+        "rightsHolder": null,
+        "licenseReference": null,
+        "territories": [],
+        "licenseStartsAt": null,
+        "licenseExpiresAt": null,
+        "permittedScopes": []
+      },
+      "authMode": "UNKNOWN",
+      "technical": {
+        "catalogEndpoint": null,
+        "detailEndpoint": null,
+        "schemaReference": null,
+        "pagination": null,
+        "rateLimit": null,
+        "mediaHostAllowlist": []
+      },
+      "quarantine": true,
+      "catalogWriteEnabled": false,
+      "playbackEnabled": false
+    },
+    {
+      "sourceId": "candidate-009",
+      "sourceUrl": "https://buomtv.biz/discover/movie-category",
+      "sourceType": "website_candidate",
+      "status": "PENDING_REVIEW",
+      "rightsStatus": "PENDING_REVIEW",
+      "evidence": {
+        "officialApiDocsUrl": null,
+        "rightsEvidenceRef": null,
+        "rightsHolder": null,
+        "licenseReference": null,
+        "territories": [],
+        "licenseStartsAt": null,
+        "licenseExpiresAt": null,
+        "permittedScopes": []
+      },
+      "authMode": "UNKNOWN",
+      "technical": {
+        "catalogEndpoint": null,
+        "detailEndpoint": null,
+        "schemaReference": null,
+        "pagination": null,
+        "rateLimit": null,
+        "mediaHostAllowlist": []
+      },
+      "quarantine": true,
+      "catalogWriteEnabled": false,
+      "playbackEnabled": false
+    },
+    {
+      "sourceId": "candidate-010",
+      "sourceUrl": "https://buomtv.biz/category/bo-suu-tap-phim-sex-nong-bong/85?type=long",
+      "sourceType": "website_candidate",
+      "status": "PENDING_REVIEW",
+      "rightsStatus": "PENDING_REVIEW",
+      "evidence": {
+        "officialApiDocsUrl": null,
+        "rightsEvidenceRef": null,
+        "rightsHolder": null,
+        "licenseReference": null,
+        "territories": [],
+        "licenseStartsAt": null,
+        "licenseExpiresAt": null,
+        "permittedScopes": []
+      },
+      "authMode": "UNKNOWN",
+      "technical": {
+        "catalogEndpoint": null,
+        "detailEndpoint": null,
+        "schemaReference": null,
+        "pagination": null,
+        "rateLimit": null,
+        "mediaHostAllowlist": []
+      },
+      "quarantine": true,
+      "catalogWriteEnabled": false,
+      "playbackEnabled": false
+    },
+    {
+      "sourceId": "candidate-011",
+      "sourceUrl": "https://buomtv.biz/category/jav-vietsub/3?type=long",
+      "sourceType": "website_candidate",
+      "status": "PENDING_REVIEW",
+      "rightsStatus": "PENDING_REVIEW",
+      "evidence": {
+        "officialApiDocsUrl": null,
+        "rightsEvidenceRef": null,
+        "rightsHolder": null,
+        "licenseReference": null,
+        "territories": [],
+        "licenseStartsAt": null,
+        "licenseExpiresAt": null,
+        "permittedScopes": []
+      },
+      "authMode": "UNKNOWN",
+      "technical": {
+        "catalogEndpoint": null,
+        "detailEndpoint": null,
+        "schemaReference": null,
+        "pagination": null,
+        "rateLimit": null,
+        "mediaHostAllowlist": []
+      },
+      "quarantine": true,
+      "catalogWriteEnabled": false,
+      "playbackEnabled": false
+    },
+    {
+      "sourceId": "candidate-012",
+      "sourceUrl": "https://buomtv.biz/category/phim-sex-trung-quoc/4?type=long",
+      "sourceType": "website_candidate",
+      "status": "PENDING_REVIEW",
+      "rightsStatus": "PENDING_REVIEW",
+      "evidence": {
+        "officialApiDocsUrl": null,
+        "rightsEvidenceRef": null,
+        "rightsHolder": null,
+        "licenseReference": null,
+        "territories": [],
+        "licenseStartsAt": null,
+        "licenseExpiresAt": null,
+        "permittedScopes": []
+      },
+      "authMode": "UNKNOWN",
+      "technical": {
+        "catalogEndpoint": null,
+        "detailEndpoint": null,
+        "schemaReference": null,
+        "pagination": null,
+        "rateLimit": null,
+        "mediaHostAllowlist": []
+      },
+      "quarantine": true,
+      "catalogWriteEnabled": false,
+      "playbackEnabled": false
+    },
+    {
+      "sourceId": "candidate-013",
+      "sourceUrl": "https://xnhau.plus",
+      "sourceType": "website_candidate",
+      "status": "PENDING_REVIEW",
+      "rightsStatus": "PENDING_REVIEW",
+      "evidence": {
+        "officialApiDocsUrl": null,
+        "rightsEvidenceRef": null,
+        "rightsHolder": null,
+        "licenseReference": null,
+        "territories": [],
+        "licenseStartsAt": null,
+        "licenseExpiresAt": null,
+        "permittedScopes": []
+      },
+      "authMode": "UNKNOWN",
+      "technical": {
+        "catalogEndpoint": null,
+        "detailEndpoint": null,
+        "schemaReference": null,
+        "pagination": null,
+        "rateLimit": null,
+        "mediaHostAllowlist": []
+      },
+      "quarantine": true,
+      "catalogWriteEnabled": false,
+      "playbackEnabled": false
+    },
+    {
+      "sourceId": "candidate-014",
+      "sourceUrl": "https://xnhau.plus/the-loai/",
+      "sourceType": "website_candidate",
+      "status": "PENDING_REVIEW",
+      "rightsStatus": "PENDING_REVIEW",
+      "evidence": {
+        "officialApiDocsUrl": null,
+        "rightsEvidenceRef": null,
+        "rightsHolder": null,
+        "licenseReference": null,
+        "territories": [],
+        "licenseStartsAt": null,
+        "licenseExpiresAt": null,
+        "permittedScopes": []
+      },
+      "authMode": "UNKNOWN",
+      "technical": {
+        "catalogEndpoint": null,
+        "detailEndpoint": null,
+        "schemaReference": null,
+        "pagination": null,
+        "rateLimit": null,
+        "mediaHostAllowlist": []
+      },
+      "quarantine": true,
+      "catalogWriteEnabled": false,
+      "playbackEnabled": false
+    },
+    {
+      "sourceId": "candidate-015",
+      "sourceUrl": "https://xnhau.plus/channels/",
+      "sourceType": "website_candidate",
+      "status": "PENDING_REVIEW",
+      "rightsStatus": "PENDING_REVIEW",
+      "evidence": {
+        "officialApiDocsUrl": null,
+        "rightsEvidenceRef": null,
+        "rightsHolder": null,
+        "licenseReference": null,
+        "territories": [],
+        "licenseStartsAt": null,
+        "licenseExpiresAt": null,
+        "permittedScopes": []
+      },
+      "authMode": "UNKNOWN",
+      "technical": {
+        "catalogEndpoint": null,
+        "detailEndpoint": null,
+        "schemaReference": null,
+        "pagination": null,
+        "rateLimit": null,
+        "mediaHostAllowlist": []
+      },
+      "quarantine": true,
+      "catalogWriteEnabled": false,
+      "playbackEnabled": false
+    },
+    {
+      "sourceId": "candidate-016",
+      "sourceUrl": "https://xnhau.plus/clip-sex-moi/",
+      "sourceType": "website_candidate",
+      "status": "PENDING_REVIEW",
+      "rightsStatus": "PENDING_REVIEW",
+      "evidence": {
+        "officialApiDocsUrl": null,
+        "rightsEvidenceRef": null,
+        "rightsHolder": null,
+        "licenseReference": null,
+        "territories": [],
+        "licenseStartsAt": null,
+        "licenseExpiresAt": null,
+        "permittedScopes": []
+      },
+      "authMode": "UNKNOWN",
+      "technical": {
+        "catalogEndpoint": null,
+        "detailEndpoint": null,
+        "schemaReference": null,
+        "pagination": null,
+        "rateLimit": null,
+        "mediaHostAllowlist": []
+      },
+      "quarantine": true,
+      "catalogWriteEnabled": false,
+      "playbackEnabled": false
+    },
+    {
+      "sourceId": "candidate-017",
+      "sourceUrl": "https://viet69.be",
+      "sourceType": "website_candidate",
+      "status": "PENDING_REVIEW",
+      "rightsStatus": "PENDING_REVIEW",
+      "evidence": {
+        "officialApiDocsUrl": null,
+        "rightsEvidenceRef": null,
+        "rightsHolder": null,
+        "licenseReference": null,
+        "territories": [],
+        "licenseStartsAt": null,
+        "licenseExpiresAt": null,
+        "permittedScopes": []
+      },
+      "authMode": "UNKNOWN",
+      "technical": {
+        "catalogEndpoint": null,
+        "detailEndpoint": null,
+        "schemaReference": null,
+        "pagination": null,
+        "rateLimit": null,
+        "mediaHostAllowlist": []
+      },
+      "quarantine": true,
+      "catalogWriteEnabled": false,
+      "playbackEnabled": false
+    },
+    {
+      "sourceId": "candidate-018",
+      "sourceUrl": "https://viet69.be/bai-viet/",
+      "sourceType": "website_candidate",
+      "status": "PENDING_REVIEW",
+      "rightsStatus": "PENDING_REVIEW",
+      "evidence": {
+        "officialApiDocsUrl": null,
+        "rightsEvidenceRef": null,
+        "rightsHolder": null,
+        "licenseReference": null,
+        "territories": [],
+        "licenseStartsAt": null,
+        "licenseExpiresAt": null,
+        "permittedScopes": []
+      },
+      "authMode": "UNKNOWN",
+      "technical": {
+        "catalogEndpoint": null,
+        "detailEndpoint": null,
+        "schemaReference": null,
+        "pagination": null,
+        "rateLimit": null,
+        "mediaHostAllowlist": []
+      },
+      "quarantine": true,
+      "catalogWriteEnabled": false,
+      "playbackEnabled": false
+    },
+    {
+      "sourceId": "candidate-019",
+      "sourceUrl": "https://viet69.be/tag/clip/",
+      "sourceType": "website_candidate",
+      "status": "PENDING_REVIEW",
+      "rightsStatus": "PENDING_REVIEW",
+      "evidence": {
+        "officialApiDocsUrl": null,
+        "rightsEvidenceRef": null,
+        "rightsHolder": null,
+        "licenseReference": null,
+        "territories": [],
+        "licenseStartsAt": null,
+        "licenseExpiresAt": null,
+        "permittedScopes": []
+      },
+      "authMode": "UNKNOWN",
+      "technical": {
+        "catalogEndpoint": null,
+        "detailEndpoint": null,
+        "schemaReference": null,
+        "pagination": null,
+        "rateLimit": null,
+        "mediaHostAllowlist": []
+      },
+      "quarantine": true,
+      "catalogWriteEnabled": false,
+      "playbackEnabled": false
+    },
+    {
+      "sourceId": "candidate-020",
+      "sourceUrl": "https://viet69.be/tag/clip/all",
+      "sourceType": "website_candidate",
+      "status": "PENDING_REVIEW",
+      "rightsStatus": "PENDING_REVIEW",
+      "evidence": {
+        "officialApiDocsUrl": null,
+        "rightsEvidenceRef": null,
+        "rightsHolder": null,
+        "licenseReference": null,
+        "territories": [],
+        "licenseStartsAt": null,
+        "licenseExpiresAt": null,
+        "permittedScopes": []
+      },
+      "authMode": "UNKNOWN",
+      "technical": {
+        "catalogEndpoint": null,
+        "detailEndpoint": null,
+        "schemaReference": null,
+        "pagination": null,
+        "rateLimit": null,
+        "mediaHostAllowlist": []
+      },
+      "quarantine": true,
+      "catalogWriteEnabled": false,
+      "playbackEnabled": false
+    },
+    {
+      "sourceId": "candidate-021",
+      "sourceUrl": "https://javhay.onl/vi-vn/",
+      "sourceType": "website_candidate",
+      "status": "PENDING_REVIEW",
+      "rightsStatus": "PENDING_REVIEW",
+      "evidence": {
+        "officialApiDocsUrl": null,
+        "rightsEvidenceRef": null,
+        "rightsHolder": null,
+        "licenseReference": null,
+        "territories": [],
+        "licenseStartsAt": null,
+        "licenseExpiresAt": null,
+        "permittedScopes": []
+      },
+      "authMode": "UNKNOWN",
+      "technical": {
+        "catalogEndpoint": null,
+        "detailEndpoint": null,
+        "schemaReference": null,
+        "pagination": null,
+        "rateLimit": null,
+        "mediaHostAllowlist": []
+      },
+      "quarantine": true,
+      "catalogWriteEnabled": false,
+      "playbackEnabled": false
+    },
+    {
+      "sourceId": "candidate-022",
+      "sourceUrl": "https://3lg7zcu3.garymorgan3490.icu",
+      "sourceType": "website_candidate",
+      "status": "PENDING_REVIEW",
+      "rightsStatus": "PENDING_REVIEW",
+      "evidence": {
+        "officialApiDocsUrl": null,
+        "rightsEvidenceRef": null,
+        "rightsHolder": null,
+        "licenseReference": null,
+        "territories": [],
+        "licenseStartsAt": null,
+        "licenseExpiresAt": null,
+        "permittedScopes": []
+      },
+      "authMode": "UNKNOWN",
+      "technical": {
+        "catalogEndpoint": null,
+        "detailEndpoint": null,
+        "schemaReference": null,
+        "pagination": null,
+        "rateLimit": null,
+        "mediaHostAllowlist": []
+      },
+      "quarantine": true,
+      "catalogWriteEnabled": false,
+      "playbackEnabled": false
+    },
+    {
+      "sourceId": "candidate-023",
+      "sourceUrl": "https://tb7nri7d.91tao.us.ci",
+      "sourceType": "website_candidate",
+      "status": "PENDING_REVIEW",
+      "rightsStatus": "PENDING_REVIEW",
+      "evidence": {
+        "officialApiDocsUrl": null,
+        "rightsEvidenceRef": null,
+        "rightsHolder": null,
+        "licenseReference": null,
+        "territories": [],
+        "licenseStartsAt": null,
+        "licenseExpiresAt": null,
+        "permittedScopes": []
+      },
+      "authMode": "UNKNOWN",
+      "technical": {
+        "catalogEndpoint": null,
+        "detailEndpoint": null,
+        "schemaReference": null,
+        "pagination": null,
+        "rateLimit": null,
+        "mediaHostAllowlist": []
+      },
+      "quarantine": true,
+      "catalogWriteEnabled": false,
+      "playbackEnabled": false
+    },
+    {
+      "sourceId": "candidate-024",
+      "sourceUrl": "https://1dwa60ri.taopian91.us.ci",
+      "sourceType": "website_candidate",
+      "status": "PENDING_REVIEW",
+      "rightsStatus": "PENDING_REVIEW",
+      "evidence": {
+        "officialApiDocsUrl": null,
+        "rightsEvidenceRef": null,
+        "rightsHolder": null,
+        "licenseReference": null,
+        "territories": [],
+        "licenseStartsAt": null,
+        "licenseExpiresAt": null,
+        "permittedScopes": []
+      },
+      "authMode": "UNKNOWN",
+      "technical": {
+        "catalogEndpoint": null,
+        "detailEndpoint": null,
+        "schemaReference": null,
+        "pagination": null,
+        "rateLimit": null,
+        "mediaHostAllowlist": []
+      },
+      "quarantine": true,
+      "catalogWriteEnabled": false,
+      "playbackEnabled": false
+    },
+    {
+      "sourceId": "candidate-025",
+      "sourceUrl": "https://b8rwrbxc.shanxiuyigdd.icu",
+      "sourceType": "website_candidate",
+      "status": "PENDING_REVIEW",
+      "rightsStatus": "PENDING_REVIEW",
+      "evidence": {
+        "officialApiDocsUrl": null,
+        "rightsEvidenceRef": null,
+        "rightsHolder": null,
+        "licenseReference": null,
+        "territories": [],
+        "licenseStartsAt": null,
+        "licenseExpiresAt": null,
+        "permittedScopes": []
+      },
+      "authMode": "UNKNOWN",
+      "technical": {
+        "catalogEndpoint": null,
+        "detailEndpoint": null,
+        "schemaReference": null,
+        "pagination": null,
+        "rateLimit": null,
+        "mediaHostAllowlist": []
+      },
+      "quarantine": true,
+      "catalogWriteEnabled": false,
+      "playbackEnabled": false
+    },
+    {
+      "sourceId": "candidate-026",
+      "sourceUrl": "https://www.91taopian.com",
+      "sourceType": "website_candidate",
+      "status": "PENDING_REVIEW",
+      "rightsStatus": "PENDING_REVIEW",
+      "evidence": {
+        "officialApiDocsUrl": null,
+        "rightsEvidenceRef": null,
+        "rightsHolder": null,
+        "licenseReference": null,
+        "territories": [],
+        "licenseStartsAt": null,
+        "licenseExpiresAt": null,
+        "permittedScopes": []
+      },
+      "authMode": "UNKNOWN",
+      "technical": {
+        "catalogEndpoint": null,
+        "detailEndpoint": null,
+        "schemaReference": null,
+        "pagination": null,
+        "rateLimit": null,
+        "mediaHostAllowlist": []
+      },
+      "quarantine": true,
+      "catalogWriteEnabled": false,
+      "playbackEnabled": false
+    },
+    {
+      "sourceId": "candidate-027",
+      "sourceUrl": "https://api.souavzy.vip/api.php/provide/vod/",
+      "sourceType": "applecms_api_candidate",
+      "status": "PENDING_REVIEW",
+      "rightsStatus": "PENDING_REVIEW",
+      "evidence": {
+        "officialApiDocsUrl": null,
+        "rightsEvidenceRef": null,
+        "rightsHolder": null,
+        "licenseReference": null,
+        "territories": [],
+        "licenseStartsAt": null,
+        "licenseExpiresAt": null,
+        "permittedScopes": []
+      },
+      "authMode": "UNKNOWN",
+      "technical": {
+        "catalogEndpoint": null,
+        "detailEndpoint": null,
+        "schemaReference": null,
+        "pagination": null,
+        "rateLimit": null,
+        "mediaHostAllowlist": []
+      },
+      "quarantine": true,
+      "catalogWriteEnabled": false,
+      "playbackEnabled": false
+    },
+    {
+      "sourceId": "candidate-028",
+      "sourceUrl": "https://apiyutu.com/api.php/provide/vod/",
+      "sourceType": "applecms_api_candidate",
+      "status": "PENDING_REVIEW",
+      "rightsStatus": "PENDING_REVIEW",
+      "evidence": {
+        "officialApiDocsUrl": null,
+        "rightsEvidenceRef": null,
+        "rightsHolder": null,
+        "licenseReference": null,
+        "territories": [],
+        "licenseStartsAt": null,
+        "licenseExpiresAt": null,
+        "permittedScopes": []
+      },
+      "authMode": "UNKNOWN",
+      "technical": {
+        "catalogEndpoint": null,
+        "detailEndpoint": null,
+        "schemaReference": null,
+        "pagination": null,
+        "rateLimit": null,
+        "mediaHostAllowlist": []
+      },
+      "quarantine": true,
+      "catalogWriteEnabled": false,
+      "playbackEnabled": false
+    },
+    {
+      "sourceId": "candidate-029",
+      "sourceUrl": "https://lbapi9.com/api.php/provide/vod/",
+      "sourceType": "applecms_api_candidate",
+      "status": "PENDING_REVIEW",
+      "rightsStatus": "PENDING_REVIEW",
+      "evidence": {
+        "officialApiDocsUrl": null,
+        "rightsEvidenceRef": null,
+        "rightsHolder": null,
+        "licenseReference": null,
+        "territories": [],
+        "licenseStartsAt": null,
+        "licenseExpiresAt": null,
+        "permittedScopes": []
+      },
+      "authMode": "UNKNOWN",
+      "technical": {
+        "catalogEndpoint": null,
+        "detailEndpoint": null,
+        "schemaReference": null,
+        "pagination": null,
+        "rateLimit": null,
+        "mediaHostAllowlist": []
+      },
+      "quarantine": true,
+      "catalogWriteEnabled": false,
+      "playbackEnabled": false
+    },
+    {
+      "sourceId": "candidate-030",
+      "sourceUrl": "https://slapibf.com/api.php/provide/vod/",
+      "sourceType": "applecms_api_candidate",
+      "status": "PENDING_REVIEW",
+      "rightsStatus": "PENDING_REVIEW",
+      "evidence": {
+        "officialApiDocsUrl": null,
+        "rightsEvidenceRef": null,
+        "rightsHolder": null,
+        "licenseReference": null,
+        "territories": [],
+        "licenseStartsAt": null,
+        "licenseExpiresAt": null,
+        "permittedScopes": []
+      },
+      "authMode": "UNKNOWN",
+      "technical": {
+        "catalogEndpoint": null,
+        "detailEndpoint": null,
+        "schemaReference": null,
+        "pagination": null,
+        "rateLimit": null,
+        "mediaHostAllowlist": []
+      },
+      "quarantine": true,
+      "catalogWriteEnabled": false,
+      "playbackEnabled": false
+    },
+    {
+      "sourceId": "candidate-031",
+      "sourceUrl": "https://jipinvip1.com/api.php/provide/vod/",
+      "sourceType": "applecms_api_candidate",
+      "status": "PENDING_REVIEW",
+      "rightsStatus": "PENDING_REVIEW",
+      "evidence": {
+        "officialApiDocsUrl": null,
+        "rightsEvidenceRef": null,
+        "rightsHolder": null,
+        "licenseReference": null,
+        "territories": [],
+        "licenseStartsAt": null,
+        "licenseExpiresAt": null,
+        "permittedScopes": []
+      },
+      "authMode": "UNKNOWN",
+      "technical": {
+        "catalogEndpoint": null,
+        "detailEndpoint": null,
+        "schemaReference": null,
+        "pagination": null,
+        "rateLimit": null,
+        "mediaHostAllowlist": []
+      },
+      "quarantine": true,
+      "catalogWriteEnabled": false,
+      "playbackEnabled": false
+    }
+  ]
+}
