@@ -89,7 +89,7 @@ The Preview branch contains a syntax-only correction in the inherited `tests/vid
 
 ## Preview guardrails
 
-- Target Cloudflare Pages project: `clipviet-live-independent-preview`; the deployment must use a branch Preview URL.
+- Target Cloudflare Pages project: `clipviet-live-preview`, connected to `zskbot/clipviet`; the supplied `clipviet-live-independent-preview` URL belongs to the separate `zskbot/clipviet.live` repository and is intentionally not used for this PR.
 - Preview branch only; no `main`, Production, DNS, D1/R2 or database migration changes.
 - No existing catalog records are changed.
 - No candidate is published automatically.
