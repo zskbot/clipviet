@@ -174,6 +174,12 @@ export function validateBatch(input) {
       sourceUrl,
       host: new URL(sourceUrl).hostname,
       sourceType,
+      rightsHolder: evidence.rightsHolder,
+      licenseReference: evidence.licenseReference,
+      rightsEvidenceUrl: evidence.rightsEvidenceRef,
+      territories: evidence.territories,
+      licenseExpiresAt: evidence.licenseExpiresAt,
+      permittedScopes: evidence.permittedScopes,
       status: rightsDecision.status,
       rightsStatus: rightsDecision.rightsStatus,
       quarantine: rightsDecision.quarantine,
@@ -293,9 +299,23 @@ export function evaluateVideoRights(video, { now = Date.now() } = {}) {
   if (!complete) return deny("PENDING_REVIEW", "per_video_rights_or_provenance_incomplete");
   if (!manualDecisionIs(video.manualReview, "APPROVED")) return deny("PENDING_REVIEW", "per_video_manual_approval_required");
   if (scopes.every(scope => scope === "metadata")) {
-    return { status:"METADATA_ONLY", rightsStatus:"APPROVED_METADATA_ONLY", quarantine:false, videoRightsVerified:true, playbackEnabled:false, reason:"video_metadata_only_license" };
+    return {
+      status:"METADATA_ONLY", rightsStatus:"APPROVED_METADATA_ONLY", quarantine:false,
+      videoRightsVerified:true, playbackEnabled:false, reason:"video_metadata_only_license",
+      sourceContentId, sourceUrl, rightsHolder, licenseReference, rightsEvidenceUrl:evidenceUrl,
+      territories, licenseExpiresAt:video.licenseExpiresAt, permittedScopes:scopes,
+      provenanceVerified:true, performerAgeVerified:true, performerConsentVerified:true,
+      manualReview:video.manualReview
+    };
   }
-  return { status:"APPROVED", rightsStatus:"APPROVED", quarantine:false, videoRightsVerified:true, playbackEnabled:false, reason:"per_video_rights_approved" };
+  return {
+    status:"APPROVED", rightsStatus:"APPROVED", quarantine:false,
+    videoRightsVerified:true, playbackEnabled:false, reason:"per_video_rights_approved",
+    sourceContentId, sourceUrl, rightsHolder, licenseReference, rightsEvidenceUrl:evidenceUrl,
+    territories, licenseExpiresAt:video.licenseExpiresAt, permittedScopes:scopes,
+    provenanceVerified:true, performerAgeVerified:true, performerConsentVerified:true,
+    manualReview:video.manualReview
+  };
 }
 
 export function validateMediaHostAllowlist(candidateUrl, allowlist) {
