@@ -1,4 +1,5 @@
 import test from "node:test";
+import { readFile } from "node:fs/promises";
 import assert from "node:assert/strict";
 import {
   normalizeCandidateUrl, classifySourceUrl, parseCandidateInput, validateBatch,
@@ -145,4 +146,19 @@ test("rejects camelCase API secrets before any record can be emitted", () => {
 test("media host allowlist rejects non-HTTPS and credential-bearing URLs", () => {
   assert.equal(validateMediaHostAllowlist("http://cdn.example.com/video", ["cdn.example.com"]), false);
   assert.equal(validateMediaHostAllowlist("https://user:pass@cdn.example.com/video", ["cdn.example.com"]), false);
+});
+
+test("seed candidate manifest contains only pending, quarantined sources and no playback", async () => {
+  const manifest = JSON.parse(await readFile(new URL("../data/source-intake/candidates.json", import.meta.url), "utf8"));
+  assert.equal(manifest.summary.inputCount, 31);
+  assert.equal(manifest.summary.websiteCandidates, 26);
+  assert.equal(manifest.summary.appleCmsApiCandidates, 5);
+  assert.equal(manifest.records.length, 31);
+  assert.ok(manifest.records.every(record =>
+    record.status === "PENDING_REVIEW" &&
+    record.rightsStatus === "PENDING_REVIEW" &&
+    record.quarantine === true &&
+    record.catalogWriteEnabled === false &&
+    record.playbackEnabled === false
+  ));
 });
