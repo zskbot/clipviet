@@ -28,7 +28,7 @@ Allowed states:
 - `REJECTED`: manually rejected or rights evidence has expired.
 - `UPSTREAM_UNAVAILABLE`: only a timeout from an explicitly authorized, documented, read-only probe. No automatic probing is implemented.
 
-Missing rights, missing official API documentation for AppleCMS candidates, missing territory, missing expiry, missing rights-holder/license evidence, or absent manual approval keeps the source quarantined. Expired rights are rejected. A self-attested Clipform answer is not independent verification.
+Missing rights, missing official API documentation for AppleCMS candidates, missing territory, missing expiry, missing rights-holder/license evidence, or absent manual approval keeps the source quarantined. Expired rights are rejected. A self-attested Clipform answer is not independent verification. The JSON/CSV importer also ignores any submitted `providerRightsVerified`, `officialApiDocsVerified`, or `manualReview` values and forces those trust fields to false/null. Only a separate trusted reviewer workflow may create an approval decision; that workflow is not exposed by the intake parser.
 
 ## Required evidence
 
