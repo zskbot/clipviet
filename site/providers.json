@@ -74,5 +74,19 @@
     },
     "publicPlaybackEnabled": false,
     "url": "https://adultembed.com/"
+  },
+  {
+    "id": "smrzips-kodi-resolveurl",
+    "name": "zskbot/smrzips",
+    "kind": "Kodi add-on repository / Python resolver",
+    "status": "REVIEW REQUIRED",
+    "role": "Tham chiếu kiến trúc add-on Kodi và ResolveURL; không phải video catalog hoặc nguồn cấp quyền phát.",
+    "readiness": "Không thực thi ZIP, add-on, Python resolver, extension host hoặc CloudRequest trong website. Không đưa extension người lớn, downloader hoặc mã vượt anti-bot vào runtime. Chưa có danh sách video, metadata từng video hay bằng chứng quyền phân phối để nhập catalog.",
+    "integrationMode": "REFERENCE_ONLY",
+    "runtimeEnabled": false,
+    "catalogImportEnabled": false,
+    "playbackEnabled": false,
+    "docsUrl": "./docs/SMRZIPS-INTEGRATION.md",
+    "url": "https://github.com/zskbot/smrzips"
   }
 ]
