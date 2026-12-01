@@ -2,7 +2,7 @@ import { readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 
 const APPLECMS_PATH = /\/api\.php\/provide\/vod\/?$/i;
-const SECRET_KEYS = new Set(["apikey", "accesskey", "accesstoken", "token", "secret", "clientsecret", "refreshtoken", "password", "passwd", "cookie", "authorization", "privatekey", "sessionid"]);
+const SECRET_KEYS = new Set(["apikey", "accesskey", "accesstoken", "token", "secret", "clientsecret", "refreshtoken", "password", "passwd", "cookie", "authorization", "privatekey", "sessionid", "credential", "clientcredential"]);
 const SECRET_QUERY = /^(?:key|api[_-]?key|apikey|access[_-]?key|access[_-]?token|token|secret|client[_-]?secret|password|passwd|auth|authorization|cookie|signature|sig|x-amz-signature)$/i;
 const MEDIA_EXT = /\.(?:m3u8|mpd|mp4|m4v|mov|ts|flv|mkv|webm|mp3|aac)(?:$|\/)/i;
 const RIGHTS_SCOPES = new Set(["metadata", "official_embed", "owner_hosted_stream", "redistribute"]);
