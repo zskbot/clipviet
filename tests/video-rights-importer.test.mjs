@@ -10,7 +10,8 @@ const complete = {
   evidence_url: "https://rights.example/evidence/1",
   documentation_url: "https://rights.example/license/1",
   expires_at: "2099-01-01T00:00:00.000Z",
-  territories: "VN", permitted_uses: "metadata_only", source_verified: "true",\n  ownership_verified: "true", performer_age_verified: "true", performer_consent_verified: "true"
+  territories: "VN", permitted_uses: "metadata_only", source_verified: "true",
+  ownership_verified: "true", performer_age_verified: "true", performer_consent_verified: "true"
 };
 
 test("complete evidence package is only queued for human review, never auto-published", () => {
