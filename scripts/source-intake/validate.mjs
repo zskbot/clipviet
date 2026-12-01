@@ -17,7 +17,7 @@ function containsSecretMaterial(value, key = "") {
   if (typeof value === "string") {
     return /\bBearer\s+[A-Za-z0-9._~+/-]+=*/i.test(value) ||
       /(?:^|\n)\s*(?:cookie|set-cookie|authorization)\s*:/i.test(value) ||
-      /(?:api[_-]?key|access[_-]?token|token|secret|password|passwd|cookie|authorization)\s*[:=]\s*[^\s,;]+/i.test(value);
+      /(?:api[_-]?key|access[_-]?key|access[_-]?token|key|token|secret|credential|signature|sig|password|passwd|cookie|authorization)\s*[:=]\s*[^\s,;]+/i.test(value);
   }
   if (Array.isArray(value)) return value.some(item => containsSecretMaterial(item));
   if (isObject(value)) return Object.entries(value).some(([childKey, child]) => containsSecretMaterial(child, childKey));
@@ -358,7 +358,7 @@ export function canEnablePlayback({ provider, video, use, territory, now = Date.
 export function redactDiagnostic(value) {
   return String(value ?? "")
     .replace(/\bBearer\s+[A-Za-z0-9._~+/-]+=*/gi, "Bearer [REDACTED]")
-    .replace(/((?:api[_-]?key|access[_-]?token|token|secret|password|passwd|cookie|authorization|signature|sig)\s*[:=]\s*)[^\s&,;]+/gi, "$1[REDACTED]")
+    .replace(/((?:api[_-]?key|access[_-]?key|access[_-]?token|key|token|secret|credential|signature|sig|x-amz-signature|x-amz-credential|password|passwd|cookie|authorization)\s*[:=]\s*)[^\s&,;]+/gi, "$1[REDACTED]")
     .replace(/((?:cookie|set-cookie|authorization)\s*:\s*)[^\r\n]+/gi, "$1[REDACTED]");
 }
 
