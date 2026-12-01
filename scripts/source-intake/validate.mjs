@@ -2,8 +2,8 @@ import { readFile } from "node:fs/promises";
 import { pathToFileURL } from "node:url";
 
 const APPLECMS_PATH = /\/api\.php\/provide\/vod\/?$/i;
-const SECRET_KEY = /(?:^|[_-])(api[_-]?key|access[_-]?token|token|secret|password|passwd|cookie|authorization|private[_-]?key)(?:$|[_-])/i;
-const SECRET_QUERY = /^(?:api[_-]?key|access[_-]?token|token|secret|password|passwd|auth|authorization|cookie|signature|sig|x-amz-signature)$/i;
+const SECRET_KEYS = new Set(["apikey", "accesskey", "accesstoken", "token", "secret", "clientsecret", "refreshtoken", "password", "passwd", "cookie", "authorization", "privatekey", "sessionid"]);
+const SECRET_QUERY = /^(?:key|api[_-]?key|apikey|access[_-]?key|access[_-]?token|token|secret|client[_-]?secret|password|passwd|auth|authorization|cookie|signature|sig|x-amz-signature)$/i;
 const MEDIA_EXT = /\.(?:m3u8|mpd|mp4|m4v|mov|ts|flv|mkv|webm|mp3|aac)(?:$|\/)/i;
 const RIGHTS_SCOPES = new Set(["metadata", "official_embed", "owner_hosted_stream", "redistribute"]);
 
@@ -12,7 +12,8 @@ const unique = values => [...new Set(values)];
 const isObject = value => value !== null && typeof value === "object" && !Array.isArray(value);
 
 function containsSecretMaterial(value, key = "") {
-  if (SECRET_KEY.test(key)) return true;
+  const normalizedKey = String(key).toLowerCase().replace(/[^a-z0-9]/g, "");
+  if (SECRET_KEYS.has(normalizedKey)) return true;
   if (typeof value === "string") {
     return /\bBearer\s+[A-Za-z0-9._~+/-]+=*/i.test(value) ||
       /(?:^|\n)\s*(?:cookie|set-cookie|authorization)\s*:/i.test(value) ||
@@ -103,6 +104,17 @@ export function parseCandidateInput(input) {
   return { items: value.split(/\r?\n/).map(line => line.trim()).filter(Boolean).map(url => ({ url })) };
 }
 
+function normalizeAuthMode(value) {
+  const normalized = text(value, 40).toLowerCase().replace(/[\\s-]+/g, "_");
+  const modes = {
+    none: "NONE", no_auth: "NONE", "không_cần_xác_thực": "NONE",
+    api_key: "API_KEY", apikey: "API_KEY",
+    oauth2: "OAUTH2", "oauth_2.0": "OAUTH2",
+    signed_request: "SIGNED_REQUEST", signed: "SIGNED_REQUEST"
+  };
+  return modes[normalized] || "UNKNOWN";
+}
+
 export function validateBatch(input) {
   const parsed = parseCandidateInput(input);
   if (parsed.error) return { records: [], duplicates: [], errors: [{ index: 0, code: parsed.error }], groups: { website: [], applecms: [] }, networkRequests: 0 };
@@ -134,27 +146,53 @@ export function validateBatch(input) {
     }
     seen.set(sourceUrl, index);
     const sourceType = classifySourceUrl(sourceUrl);
+    const evidence = {
+      apiDocsUrl: safeHttpsUrl(candidate.apiDocsUrl ?? candidate.api_docs_url),
+      rightsEvidenceRef: safeHttpsUrl(candidate.rightsEvidenceUrl ?? candidate.rights_evidence_url),
+      rightsHolder: text(candidate.rightsHolder ?? candidate.rights_holder, 180),
+      licenseReference: text(candidate.licenseReference ?? candidate.license_reference, 240),
+      territories: Array.isArray(candidate.territories) ? unique(candidate.territories.map(v => text(v, 16).toUpperCase()).filter(Boolean)) : [],
+      licenseExpiresAt: text(candidate.licenseExpiresAt ?? candidate.license_expires_at, 40),
+      permittedScopes: Array.isArray(candidate.permittedScopes ?? candidate.permitted_scopes) ? unique(candidate.permittedScopes ?? candidate.permitted_scopes) : []
+    };
+    const rightsDecision = evaluateSourceRights({
+      ...candidate,
+      sourceUrl,
+      apiDocsUrl: candidate.apiDocsUrl ?? candidate.api_docs_url,
+      rightsEvidenceUrl: candidate.rightsEvidenceUrl ?? candidate.rights_evidence_url,
+      rightsHolder: candidate.rightsHolder ?? candidate.rights_holder,
+      licenseReference: candidate.licenseReference ?? candidate.license_reference,
+      territories: candidate.territories,
+      licenseExpiresAt: candidate.licenseExpiresAt ?? candidate.license_expires_at,
+      permittedScopes: candidate.permittedScopes ?? candidate.permitted_scopes,
+      manualReview: candidate.manualReview ?? candidate.manual_review,
+      providerRightsVerified: candidate.providerRightsVerified ?? candidate.provider_rights_verified,
+      officialApiDocsVerified: candidate.officialApiDocsVerified ?? candidate.official_api_docs_verified
+    });
     records.push({
       sourceId: text(candidate.sourceId ?? candidate.source_id, 100) || `candidate-${index + 1}`,
       sourceUrl,
       host: new URL(sourceUrl).hostname,
       sourceType,
-      status: "PENDING_REVIEW",
-      rightsStatus: "PENDING_REVIEW",
-      quarantine: true,
-      metadataQueueEligible: false,
+      status: rightsDecision.status,
+      rightsStatus: rightsDecision.rightsStatus,
+      quarantine: rightsDecision.quarantine,
+      metadataQueueEligible: rightsDecision.metadataQueueEligible,
       catalogWriteEnabled: false,
       playbackEnabled: false,
-      authMode: text(candidate.authMode ?? candidate.auth_mode, 40) || "UNKNOWN",
-      evidence: {
-        apiDocsUrl: "",
-        rightsEvidenceRef: "",
-        rightsHolder: "",
-        licenseReference: "",
-        territories: [],
-        licenseExpiresAt: ""
+      authMode: normalizeAuthMode(candidate.authMode ?? candidate.auth_mode),
+      evidence,
+      technical: {
+        catalogEndpoint: text(candidate.catalogEndpoint ?? candidate.catalog_endpoint, 240),
+        detailEndpoint: text(candidate.detailEndpoint ?? candidate.detail_endpoint, 240),
+        schemaReference: safeHttpsUrl(candidate.schemaReference ?? candidate.schema_reference),
+        pagination: text(candidate.pagination, 240),
+        rateLimit: text(candidate.rateLimit ?? candidate.rate_limit, 240),
+        mediaHostAllowlist: Array.isArray(candidate.mediaHostAllowlist ?? candidate.media_host_allowlist)
+          ? unique((candidate.mediaHostAllowlist ?? candidate.media_host_allowlist).map(v => text(v, 253).toLowerCase()).filter(Boolean))
+          : []
       },
-      issues: ["candidate_not_verified"]
+      issues: rightsDecision.reason === "metadata_license_verified_manual_review" ? [] : [rightsDecision.reason]
     });
   });
 
@@ -223,7 +261,11 @@ export function evaluateSourceRights(source, { now = Date.now(), probeResult = n
 
 export function validateMediaHostAllowlist(candidateUrl, allowlist) {
   let host;
-  try { host = new URL(candidateUrl).hostname.toLowerCase(); } catch { return false; }
+  try {
+    const url = new URL(candidateUrl);
+    if (url.protocol !== "https:" || url.username || url.password) return false;
+    host = url.hostname.toLowerCase();
+  } catch { return false; }
   if (!Array.isArray(allowlist) || !allowlist.length) return false;
   const hosts = allowlist.map(value => text(value, 253).toLowerCase());
   if (hosts.some(value => !value || value.includes("*") || value.includes("/") || value.includes(":"))) return false;
