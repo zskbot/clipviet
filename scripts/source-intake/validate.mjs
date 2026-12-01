@@ -181,6 +181,17 @@ export function validateBatch(input) {
       catalogWriteEnabled: false,
       playbackEnabled: false,
       authMode: normalizeAuthMode(candidate.authMode ?? candidate.auth_mode),
+      providerRightsVerified: candidate.providerRightsVerified === true || candidate.provider_rights_verified === true,
+      officialApiDocsVerified: candidate.officialApiDocsVerified === true || candidate.official_api_docs_verified === true,
+      manualReview: isObject(candidate.manualReview ?? candidate.manual_review) ? {
+        status: text((candidate.manualReview ?? candidate.manual_review).status, 24),
+        reviewer: text((candidate.manualReview ?? candidate.manual_review).reviewer, 120),
+        reviewedAt: text((candidate.manualReview ?? candidate.manual_review).reviewedAt, 40),
+        reason: text((candidate.manualReview ?? candidate.manual_review).reason, 500),
+        evidenceRefs: Array.isArray((candidate.manualReview ?? candidate.manual_review).evidenceRefs)
+          ? unique((candidate.manualReview ?? candidate.manual_review).evidenceRefs.map(v => redactDiagnostic(text(v, 160))).filter(Boolean))
+          : []
+      } : null,
       evidence,
       technical: {
         catalogEndpoint: text(candidate.catalogEndpoint ?? candidate.catalog_endpoint, 240),
@@ -259,6 +270,34 @@ export function evaluateSourceRights(source, { now = Date.now(), probeResult = n
   };
 }
 
+export function evaluateVideoRights(video, { now = Date.now() } = {}) {
+  const deny = (status, reason) => ({
+    status, rightsStatus: status, quarantine: true, videoRightsVerified: false,
+    playbackEnabled: false, reason
+  });
+  if (!isObject(video)) return deny("PENDING_REVIEW", "invalid_video_record");
+  if (manualDecisionIs(video.manualReview, "REJECTED")) return deny("REJECTED", "manual_rejection");
+  const expiry = Date.parse(video.licenseExpiresAt);
+  if (Number.isFinite(expiry) && expiry <= now) return deny("REJECTED", "video_rights_expired");
+  const sourceUrl = safeHttpsUrl(video.sourceUrl);
+  const evidenceUrl = safeHttpsUrl(video.rightsEvidenceUrl);
+  const sourceContentId = text(video.sourceContentId, 180);
+  const rightsHolder = text(video.rightsHolder, 180);
+  const licenseReference = text(video.licenseReference, 240);
+  const territories = Array.isArray(video.territories) ? unique(video.territories.map(v => text(v, 16).toUpperCase()).filter(Boolean)) : [];
+  const scopes = Array.isArray(video.permittedScopes) ? unique(video.permittedScopes.filter(v => RIGHTS_SCOPES.has(v))) : [];
+  const complete = Boolean(sourceContentId && sourceUrl && evidenceUrl && rightsHolder && licenseReference &&
+    territories.length && scopes.length && Number.isFinite(expiry) && expiry > now &&
+    video.provenanceVerified === true && video.performerAgeVerified === true &&
+    video.performerConsentVerified === true);
+  if (!complete) return deny("PENDING_REVIEW", "per_video_rights_or_provenance_incomplete");
+  if (!manualDecisionIs(video.manualReview, "APPROVED")) return deny("PENDING_REVIEW", "per_video_manual_approval_required");
+  if (scopes.every(scope => scope === "metadata")) {
+    return { status:"METADATA_ONLY", rightsStatus:"APPROVED_METADATA_ONLY", quarantine:false, videoRightsVerified:true, playbackEnabled:false, reason:"video_metadata_only_license" };
+  }
+  return { status:"APPROVED", rightsStatus:"APPROVED", quarantine:false, videoRightsVerified:true, playbackEnabled:false, reason:"per_video_rights_approved" };
+}
+
 export function validateMediaHostAllowlist(candidateUrl, allowlist) {
   let host;
   try {
@@ -274,7 +313,8 @@ export function validateMediaHostAllowlist(candidateUrl, allowlist) {
 
 export function canEnablePlayback({ provider, video, use, territory, now = Date.now() }) {
   if (!isObject(provider) || !isObject(video)) return false;
-  if (provider.status !== "APPROVED" || video.status !== "APPROVED") return false;
+  if (provider.status !== "APPROVED" || provider.providerRightsVerified !== true ||
+      video.status !== "APPROVED" || video.videoRightsVerified !== true) return false;
   if (!Number.isFinite(Date.parse(provider.licenseExpiresAt)) || Date.parse(provider.licenseExpiresAt) <= now) return false;
   if (!Number.isFinite(Date.parse(video.licenseExpiresAt)) || Date.parse(video.licenseExpiresAt) <= now) return false;
   if (!Array.isArray(provider.permittedScopes) || !provider.permittedScopes.includes(use)) return false;
@@ -284,6 +324,13 @@ export function canEnablePlayback({ provider, video, use, territory, now = Date.
   const videoRegions = Array.isArray(video.territories) ? video.territories : [];
   return Boolean(region && (providerRegions.includes("GLOBAL") || providerRegions.includes(region)) &&
     (videoRegions.includes("GLOBAL") || videoRegions.includes(region)) &&
+    Boolean(text(video.sourceContentId, 180)) &&
+    Boolean(safeHttpsUrl(video.sourceUrl)) &&
+    Boolean(text(video.rightsHolder, 180)) &&
+    Boolean(text(video.licenseReference, 240)) &&
+    Boolean(safeHttpsUrl(video.rightsEvidenceUrl)) &&
+    video.provenanceVerified === true && video.performerAgeVerified === true &&
+    video.performerConsentVerified === true &&
     manualDecisionIs(provider.manualReview, "APPROVED") &&
     manualDecisionIs(video.manualReview, "APPROVED"));
 }
