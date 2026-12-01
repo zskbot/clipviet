@@ -29,6 +29,12 @@ async function loadRegistry() {
       link.target = "_blank";
       link.rel = "noopener noreferrer";
       card.append(meta, title, role, readiness, link);
+      if (provider.docsUrl) {
+        const docsLink = make("a", "ĐỌC TÀI LIỆU TÍCH HỢP ↗");
+        docsLink.href = provider.docsUrl;
+        docsLink.style.marginLeft = "14px";
+        card.append(docsLink);
+      }
       root.append(card);
     }
   } catch (error) {
