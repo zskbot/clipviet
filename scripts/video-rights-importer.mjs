@@ -6,7 +6,7 @@ import { fileURLToPath } from "node:url";
 const REQUIRED = [
   "video_id", "provider_id", "title", "creator", "source_content_id",
   "source_url", "rights_holder", "license_reference", "evidence_url",
-  "documentation_url", "expires_at", "territories", "permitted_uses"
+  "documentation_url", "expires_at", "territories", "permitted_uses", "source_verified", "ownership_verified", "performer_age_verified", "performer_consent_verified"
 ];
 const FORBIDDEN_MEDIA_KEYS = new Set([
   "video_url", "media_url", "stream_url", "play_url", "hls_url",
@@ -60,7 +60,7 @@ function validateRecord(input, now) {
   const permittedUses = list(record.permitted_uses);
   if (record.territories && !territories.some(x => x === "GLOBAL" || x === "VN")) errors.push("TERRITORY_NOT_SUPPORTED_FOR_VN");
   if (record.permitted_uses && !permittedUses.includes("metadata_only")) errors.push("METADATA_USE_NOT_GRANTED");
-  const evidenceComplete = REQUIRED.every(key => record[key] != null && String(record[key]).trim() !== "") &&
+  for (const key of ["source_verified", "ownership_verified", "performer_age_verified", "performer_consent_verified"]) {\n    if (String(record[key]).toLowerCase() !== "true") errors.push("VERIFICATION_NOT_CONFIRMED_" + key.toUpperCase());\n  }\n  const evidenceComplete = REQUIRED.every(key => record[key] != null && String(record[key]).trim() !== "") &&\n    ["source_verified", "ownership_verified", "performer_age_verified", "performer_consent_verified"].every(key => String(record[key]).toLowerCase() === "true") &&
     httpsUrl(record.evidence_url) && httpsUrl(record.documentation_url) &&
     Number.isFinite(expiry) && expiry > now && territories.some(x => x === "GLOBAL" || x === "VN") &&
     permittedUses.includes("metadata_only");
