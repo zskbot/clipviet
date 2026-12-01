@@ -83,6 +83,15 @@ node --test tests/source-intake.test.mjs
 
 The CLI prints counts and error codes only. It never echoes input rows or secret values. Do not commit submitted intake files or credentials.
 
+Preview acceptance sequence:
+
+```sh
+node --check scripts/source-intake/validate.mjs
+node --test tests/source-intake.test.mjs
+node scripts/sync-pages-catalog.mjs
+```
+
+
 ## Existing test-suite repair
 
 The Preview branch contains a syntax-only correction in the inherited `tests/video-rights-importer.test.mjs` fixture: a literal escaped newline between object properties was replaced with a real source newline. No importer behavior or parent PR branch was changed.
