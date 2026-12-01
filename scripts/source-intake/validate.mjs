@@ -311,7 +311,7 @@ export function createAuditEntry({ sourceId, action, actor, at = new Date().toIS
     at: Number.isFinite(Date.parse(at)) ? new Date(at).toISOString() : "",
     reason: text(reason, 500),
     status: ["PENDING_REVIEW", "METADATA_ONLY", "APPROVED", "REJECTED", "UPSTREAM_UNAVAILABLE"].includes(status) ? status : "PENDING_REVIEW",
-    evidenceRefs: Array.isArray(evidenceRefs) ? unique(evidenceRefs.map(v => text(v, 160)).filter(Boolean)) : []
+    evidenceRefs: Array.isArray(evidenceRefs) ? unique(evidenceRefs.map(v => redactDiagnostic(text(v, 160))).filter(Boolean)) : []
   };
 }
 
