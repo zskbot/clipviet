@@ -12,9 +12,9 @@ node --test tests/video-rights-importer.test.mjs
 
 ## Required columns
 
-`video_id, provider_id, title, creator, source_content_id, source_url, rights_holder, license_reference, evidence_url, documentation_url, expires_at, territories, permitted_uses`
+`video_id, provider_id, title, creator, source_content_id, source_url, rights_holder, license_reference, evidence_url, documentation_url, expires_at, territories, permitted_uses, source_verified, ownership_verified, performer_age_verified, performer_consent_verified`
 
-For CSV, separate `territories` and `permitted_uses` with semicolons. URLs must use HTTPS. `expires_at` must be a future ISO-8601 timestamp. For the current Vietnam Preview audience, territories must include `VN` or `GLOBAL`; permitted uses must include `metadata_only`.
+For CSV, separate `territories` and `permitted_uses` with semicolons. URLs must use HTTPS. `expires_at` must be a future ISO-8601 timestamp. For the current Vietnam Preview audience, territories must include `VN` or `GLOBAL`; permitted uses must include `metadata_only`. All four verification columns must explicitly be `true`; otherwise the row remains pending. These flags are declarations to be checked against the attached evidence by a human reviewer, not self-authenticating proof.
 
 Media, stream, embed, and download URL columns are deliberately rejected. Do not provide video binaries or stream links to this metadata validator.
 
