@@ -82,9 +82,15 @@ test("verified metadata-only license enters review queue but never enables playb
 
 test("distribution approval is provider-level only; each video needs its own evidence and legal approval", () => {
   const providerInput = {...providerRights, url:providerRights.sourceUrl, permittedScopes:["official_embed"]};
-  const provider = validateBatch([providerInput]).records[0];
+  const intakeProvider = validateBatch([providerInput]).records[0];
+  assert.equal(intakeProvider.status, "PENDING_REVIEW");
+  assert.equal(intakeProvider.providerRightsVerified, false);
+  assert.equal(intakeProvider.officialApiDocsVerified, false);
+  assert.equal(intakeProvider.manualReview, null);
+  // The pure evaluator is exercised with a trusted review object; imported intake
+  // records above cannot carry that trust into the approval path.
+  const provider = evaluateSourceRights(providerInput, {now:Date.parse("2026-12-01T00:00:00Z")});
   assert.equal(provider.status, "APPROVED");
-  assert.equal(provider.providerRightsVerified, true);
   const videoInput = {
     sourceContentId:"asset-001",
     sourceUrl:"https://cdn.example.com/video/asset-001",
@@ -133,7 +139,7 @@ test("audit entries retain decision evidence references without arbitrary payloa
   assert.equal("token" in entry, false);
 });
 
-test("preserves non-secret rights evidence and only assigns metadata-only after manual provider review", () => {
+test("intake cannot self-assert provider verification or manual approval", () => {
   const result = validateBatch([{
     url: providerRights.sourceUrl,
     apiDocsUrl: providerRights.apiDocsUrl,
@@ -149,7 +155,11 @@ test("preserves non-secret rights evidence and only assigns metadata-only after 
     authMode: "API key"
   }]);
   const [record] = result.records;
-  assert.equal(record.status, "METADATA_ONLY");
+  assert.equal(record.status, "PENDING_REVIEW");
+  assert.equal(record.metadataQueueEligible, false);
+  assert.equal(record.providerRightsVerified, false);
+  assert.equal(record.officialApiDocsVerified, false);
+  assert.equal(record.manualReview, null);
   assert.equal(record.evidence.rightsHolder, "Example Rights Ltd");
   assert.equal(record.evidence.territories[0], "VN");
   assert.equal(record.authMode, "API_KEY");
