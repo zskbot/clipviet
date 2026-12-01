@@ -1,0 +1,113 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  normalizeCandidateUrl, classifySourceUrl, parseCandidateInput, validateBatch,
+  evaluateSourceRights, validateMediaHostAllowlist, canEnablePlayback,
+  redactDiagnostic, classifyProbeOutcome, createAuditEntry
+} from "../scripts/source-intake/validate.mjs";
+
+const approvedDecision = {
+  status: "APPROVED", reviewer: "legal-reviewer", reviewedAt: "2026-11-30T10:00:00Z",
+  reason: "Verified against signed license", evidenceRefs: ["case:license-001"]
+};
+const providerRights = {
+  sourceUrl: "https://api.example.com/api.php/provide/vod/",
+  apiDocsUrl: "https://docs.example.com/api",
+  officialApiDocsVerified: true,
+  providerRightsVerified: true,
+  rightsHolder: "Example Rights Ltd",
+  licenseReference: "LIC-001",
+  rightsEvidenceUrl: "https://example.com/evidence/LIC-001",
+  territories: ["VN"],
+  licenseExpiresAt: "2099-01-01T00:00:00Z",
+  permittedScopes: ["metadata"],
+  manualReview: approvedDecision
+};
+
+test("normalizes safe URLs and rejects malformed or credential-bearing URLs", () => {
+  assert.equal(normalizeCandidateUrl("HTTPS://Example.COM:443/path#section").url, "https://example.com/path");
+  assert.equal(normalizeCandidateUrl("not a url").error, "malformed_url");
+  assert.equal(normalizeCandidateUrl("https://user:pass@example.com").error, "url_credentials_forbidden");
+  assert.equal(normalizeCandidateUrl("https://example.com/video.m3u8").error, "private_or_direct_media_url_forbidden");
+  assert.equal(normalizeCandidateUrl("https://example.com/?token=secret").error, "secret_or_signed_url_forbidden");
+});
+
+test("classifies AppleCMS only from explicit documented URL shape", () => {
+  assert.equal(classifySourceUrl("https://api.example.com/api.php/provide/vod/"), "applecms_api_candidate");
+  assert.equal(classifySourceUrl("https://example.com/category"), "website_candidate");
+});
+
+test("parses text, JSON and CSV without network access", () => {
+  assert.equal(parseCandidateInput("https://a.example\nhttps://b.example").items.length, 2);
+  assert.equal(parseCandidateInput(JSON.stringify({sources:[{url:"https://a.example"}]})).items.length, 1);
+  assert.equal(parseCandidateInput("url,auth_mode\nhttps://a.example,none").items.length, 1);
+  assert.equal(parseCandidateInput("url,auth_mode\n").error, "csv_requires_header_and_rows");
+});
+
+test("deduplicates normalized URLs and reports malformed/secret records without echoing values", () => {
+  const result = validateBatch([
+    {url:"HTTPS://Example.COM:443/catalog#x"},
+    {url:"https://example.com/catalog"},
+    {url:"bad url"},
+    {url:"https://safe.example", api_key:"do-not-log"}
+  ]);
+  assert.equal(result.records.length, 1);
+  assert.equal(result.duplicates.length, 1);
+  assert.deepEqual(result.errors.map(e => e.code), ["malformed_url", "secret_material_detected"]);
+  assert.equal(result.networkRequests, 0);
+});
+
+test("missing rights remain quarantined and playback-off", () => {
+  const result = evaluateSourceRights({sourceUrl:"https://api.example.com/api.php/provide/vod/"});
+  assert.equal(result.status, "PENDING_REVIEW");
+  assert.equal(result.quarantine, true);
+  assert.equal(result.playbackEnabled, false);
+});
+
+test("expired rights are rejected and quarantined", () => {
+  const result = evaluateSourceRights({...providerRights, licenseExpiresAt:"2020-01-01T00:00:00Z"}, {now:Date.parse("2026-12-01T00:00:00Z")});
+  assert.equal(result.status, "REJECTED");
+  assert.equal(result.quarantine, true);
+  assert.equal(result.playbackEnabled, false);
+});
+
+test("verified metadata-only license enters review queue but never enables playback or catalog writes", () => {
+  const result = evaluateSourceRights(providerRights, {now:Date.parse("2026-12-01T00:00:00Z")});
+  assert.equal(result.status, "METADATA_ONLY");
+  assert.equal(result.metadataQueueEligible, true);
+  assert.equal(result.catalogWriteEnabled, false);
+  assert.equal(result.playbackEnabled, false);
+});
+
+test("distribution approval is still provider-level only; video-level approval is separately required", () => {
+  const provider = {...providerRights, permittedScopes:["official_embed"]};
+  assert.equal(evaluateSourceRights(provider).status, "APPROVED");
+  const video = {...providerRights, sourceUrl:"https://cdn.example.com/video/asset", permittedScopes:["official_embed"]};
+  assert.equal(canEnablePlayback({provider:{...provider,status:"APPROVED"},video:{...video,status:"PENDING_REVIEW"},use:"official_embed",territory:"VN"}), false);
+  assert.equal(canEnablePlayback({provider:{...provider,status:"APPROVED"},video:{...video,status:"APPROVED"},use:"official_embed",territory:"VN"}), true);
+});
+
+test("media host allowlist uses exact hosts and rejects wildcard entries", () => {
+  assert.equal(validateMediaHostAllowlist("https://cdn.example.com/video", ["cdn.example.com"]), true);
+  assert.equal(validateMediaHostAllowlist("https://sub.cdn.example.com/video", ["cdn.example.com"]), false);
+  assert.equal(validateMediaHostAllowlist("https://cdn.example.com/video", ["*.example.com"]), false);
+});
+
+test("diagnostics redact bearer tokens, cookies and secret assignments", () => {
+  const output = redactDiagnostic("Authorization: Bearer abc123 token=xyz cookie: sid=secret");
+  assert.doesNotMatch(output, /abc123|xyz|sid=secret/);
+  assert.match(output, /REDACTED/);
+});
+
+test("upstream timeout/schema mismatch are represented only for authorized official read-only probes", () => {
+  assert.equal(classifyProbeOutcome({timedOut:true}).status, "PENDING_REVIEW");
+  assert.equal(classifyProbeOutcome({authorized:true,officialDocsVerified:true,timedOut:true}).status, "UPSTREAM_UNAVAILABLE");
+  assert.equal(classifyProbeOutcome({authorized:true,officialDocsVerified:true,schemaMatches:false}).reason, "documented_schema_mismatch");
+});
+
+test("audit entries retain decision evidence references without arbitrary payloads", () => {
+  const entry = createAuditEntry({sourceId:"src-1",action:"rights_review",actor:"reviewer",reason:"Evidence checked",status:"APPROVED",evidenceRefs:["case:1","case:1"]});
+  assert.deepEqual(entry.evidenceRefs, ["case:1"]);
+  assert.equal(entry.status, "APPROVED");
+  assert.equal("token" in entry, false);
+});
