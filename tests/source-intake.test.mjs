@@ -106,8 +106,8 @@ test("upstream timeout/schema mismatch are represented only for authorized offic
 });
 
 test("audit entries retain decision evidence references without arbitrary payloads", () => {
-  const entry = createAuditEntry({sourceId:"src-1",action:"rights_review",actor:"reviewer",reason:"Evidence checked",status:"APPROVED",evidenceRefs:["case:1","case:1"]});
-  assert.deepEqual(entry.evidenceRefs, ["case:1"]);
+  const entry = createAuditEntry({sourceId:"src-1",action:"rights_review",actor:"reviewer",reason:"Evidence checked",status:"APPROVED",evidenceRefs:["case:1","case:1","https://evidence.example/doc?token=do-not-leak"]});
+  assert.deepEqual(entry.evidenceRefs, ["case:1","https://evidence.example/doc?token=[REDACTED]"]);
   assert.equal(entry.status, "APPROVED");
   assert.equal("token" in entry, false);
 });
@@ -140,4 +140,9 @@ test("rejects camelCase API secrets before any record can be emitted", () => {
   const result = validateBatch([{url:"https://api.example.com", apiKey:"never-store-this"}]);
   assert.equal(result.records.length, 0);
   assert.equal(result.errors[0].code, "secret_material_detected");
+});
+
+test("media host allowlist rejects non-HTTPS and credential-bearing URLs", () => {
+  assert.equal(validateMediaHostAllowlist("http://cdn.example.com/video", ["cdn.example.com"]), false);
+  assert.equal(validateMediaHostAllowlist("https://user:pass@cdn.example.com/video", ["cdn.example.com"]), false);
 });
