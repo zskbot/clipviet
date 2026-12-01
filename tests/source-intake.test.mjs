@@ -81,9 +81,10 @@ test("verified metadata-only license enters review queue but never enables playb
 });
 
 test("distribution approval is provider-level only; each video needs its own evidence and legal approval", () => {
-  const providerInput = {...providerRights, permittedScopes:["official_embed"]};
-  const provider = {...providerInput, ...evaluateSourceRights(providerInput), providerRightsVerified:true};
+  const providerInput = {...providerRights, url:providerRights.sourceUrl, permittedScopes:["official_embed"]};
+  const provider = validateBatch([providerInput]).records[0];
   assert.equal(provider.status, "APPROVED");
+  assert.equal(provider.providerRightsVerified, true);
   const videoInput = {
     sourceContentId:"asset-001",
     sourceUrl:"https://cdn.example.com/video/asset-001",
