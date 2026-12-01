@@ -1,0 +1,28 @@
+name: Bulk source intake Preview checks
+
+on:
+  pull_request:
+    paths:
+      - "scripts/source-intake/**"
+      - "tests/source-intake.test.mjs"
+      - "data/source-intake/**"
+      - "docs/BULK-SOURCE-INTAKE.md"
+      - ".github/workflows/source-intake-preview-check.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  source-intake:
+    name: Validate source intake and rights gates
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check parser syntax
+        run: node --check scripts/source-intake/validate.mjs
+      - name: Run source intake tests
+        run: node --test tests/source-intake.test.mjs
