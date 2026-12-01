@@ -111,3 +111,33 @@ test("audit entries retain decision evidence references without arbitrary payloa
   assert.equal(entry.status, "APPROVED");
   assert.equal("token" in entry, false);
 });
+
+test("preserves non-secret rights evidence and only assigns metadata-only after manual provider review", () => {
+  const result = validateBatch([{
+    url: providerRights.sourceUrl,
+    apiDocsUrl: providerRights.apiDocsUrl,
+    officialApiDocsVerified: true,
+    providerRightsVerified: true,
+    rightsHolder: providerRights.rightsHolder,
+    licenseReference: providerRights.licenseReference,
+    rightsEvidenceUrl: providerRights.rightsEvidenceUrl,
+    territories: providerRights.territories,
+    licenseExpiresAt: providerRights.licenseExpiresAt,
+    permittedScopes: ["metadata"],
+    manualReview: approvedDecision,
+    authMode: "API key"
+  }]);
+  const [record] = result.records;
+  assert.equal(record.status, "METADATA_ONLY");
+  assert.equal(record.evidence.rightsHolder, "Example Rights Ltd");
+  assert.equal(record.evidence.territories[0], "VN");
+  assert.equal(record.authMode, "API_KEY");
+  assert.equal(record.catalogWriteEnabled, false);
+  assert.equal(record.playbackEnabled, false);
+});
+
+test("rejects camelCase API secrets before any record can be emitted", () => {
+  const result = validateBatch([{url:"https://api.example.com", apiKey:"never-store-this"}]);
+  assert.equal(result.records.length, 0);
+  assert.equal(result.errors[0].code, "secret_material_detected");
+});
