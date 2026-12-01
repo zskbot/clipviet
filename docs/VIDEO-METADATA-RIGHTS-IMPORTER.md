@@ -10,7 +10,7 @@ node scripts/video-rights-importer.mjs --input ./videos.csv --output ./rights-re
 node --test tests/video-rights-importer.test.mjs
 ```
 
-## Required columns
+Templates (header-only / empty, no sample videos):\n- `docs/examples/video-metadata-import-template.csv`\n- `docs/examples/video-metadata-import-template.json`\n\n## Required columns
 
 `video_id, provider_id, title, creator, source_content_id, source_url, rights_holder, license_reference, evidence_url, documentation_url, expires_at, territories, permitted_uses, source_verified, ownership_verified, performer_age_verified, performer_consent_verified`
 
