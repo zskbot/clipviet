@@ -78,7 +78,7 @@ Use a local JSON, CSV or text file supplied by the authorized operator:
 
 ```sh
 node scripts/source-intake/validate.mjs ./source-intake.json
-node --test tests/source-intake.test.mjs
+node --test tests/source-intake.test.mjs tests/video-rights-importer.test.mjs
 ```
 
 The CLI prints counts and error codes only. It never echoes input rows or secret values. Do not commit submitted intake files or credentials.
