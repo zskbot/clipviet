@@ -50,7 +50,7 @@ For every video, separately:
 - age/consent and moderation checks where applicable;
 - a separate manual decision and audit reference.
 
-Provider approval never substitutes for per-video approval. Playback can be enabled only when both provider and video are approved for the exact use and territory, both licenses are current, and both manual decisions carry evidence references.
+Provider approval never substitutes for per-video approval. The `evaluateSourceRights` and `evaluateVideoRights` gates are separate. Playback can be enabled only when the normalized provider record and the independently evaluated video record are both approved for the exact use and territory, both licenses are current, age/consent and provenance checks pass, and both manual decisions carry evidence references. The intake validator itself always emits `catalogWriteEnabled: false` and `playbackEnabled: false`.
 
 ## Secrets and technical diagnostics
 
