@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 import { readFile, writeFile } from "node:fs/promises";
+import { resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 
 const REQUIRED = [
   "video_id", "provider_id", "title", "creator", "source_content_id",
@@ -126,6 +128,6 @@ async function main() {
   await writeFile(outputPath, JSON.stringify(report, null, 2) + "\n", "utf8");
   process.stdout.write(JSON.stringify(report.summary) + "\n");
 }
-if (process.argv[1] && import.meta.url === new URL("file://" + process.argv[1]).href) {
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   main().catch(error => { process.stderr.write(error.message + "\n"); process.exitCode = 1; });
 }
