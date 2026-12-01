@@ -165,9 +165,11 @@ export function validateBatch(input) {
       territories: candidate.territories,
       licenseExpiresAt: candidate.licenseExpiresAt ?? candidate.license_expires_at,
       permittedScopes: candidate.permittedScopes ?? candidate.permitted_scopes,
-      manualReview: candidate.manualReview ?? candidate.manual_review,
-      providerRightsVerified: candidate.providerRightsVerified ?? candidate.provider_rights_verified,
-      officialApiDocsVerified: candidate.officialApiDocsVerified ?? candidate.official_api_docs_verified
+      // Intake payloads are untrusted assertions. Verification and reviewer decisions
+      // must be supplied by a separate trusted review workflow, never by imported JSON/CSV.
+      manualReview: null,
+      providerRightsVerified: false,
+      officialApiDocsVerified: false
     });
     records.push({
       sourceId: text(candidate.sourceId ?? candidate.source_id, 100) || `candidate-${index + 1}`,
@@ -187,17 +189,10 @@ export function validateBatch(input) {
       catalogWriteEnabled: false,
       playbackEnabled: false,
       authMode: normalizeAuthMode(candidate.authMode ?? candidate.auth_mode),
-      providerRightsVerified: candidate.providerRightsVerified === true || candidate.provider_rights_verified === true,
-      officialApiDocsVerified: candidate.officialApiDocsVerified === true || candidate.official_api_docs_verified === true,
-      manualReview: isObject(candidate.manualReview ?? candidate.manual_review) ? {
-        status: text((candidate.manualReview ?? candidate.manual_review).status, 24),
-        reviewer: text((candidate.manualReview ?? candidate.manual_review).reviewer, 120),
-        reviewedAt: text((candidate.manualReview ?? candidate.manual_review).reviewedAt, 40),
-        reason: text((candidate.manualReview ?? candidate.manual_review).reason, 500),
-        evidenceRefs: Array.isArray((candidate.manualReview ?? candidate.manual_review).evidenceRefs)
-          ? unique((candidate.manualReview ?? candidate.manual_review).evidenceRefs.map(v => redactDiagnostic(text(v, 160))).filter(Boolean))
-          : []
-      } : null,
+      // These fields are intentionally fixed until a trusted reviewer workflow exists.
+      providerRightsVerified: false,
+      officialApiDocsVerified: false,
+      manualReview: null,
       evidence,
       technical: {
         catalogEndpoint: text(candidate.catalogEndpoint ?? candidate.catalog_endpoint, 240),
