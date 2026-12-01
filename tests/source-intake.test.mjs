@@ -89,8 +89,9 @@ test("distribution approval is provider-level only; each video needs its own evi
   assert.equal(intakeProvider.manualReview, null);
   // The pure evaluator is exercised with a trusted review object; imported intake
   // records above cannot carry that trust into the approval path.
-  const provider = evaluateSourceRights(providerInput, {now:Date.parse("2026-12-01T00:00:00Z")});
-  assert.equal(provider.status, "APPROVED");
+  const providerDecision = evaluateSourceRights(providerInput, {now:Date.parse("2026-12-01T00:00:00Z")});
+  assert.equal(providerDecision.status, "APPROVED");
+  const provider = {...providerInput, ...providerDecision};
   const videoInput = {
     sourceContentId:"asset-001",
     sourceUrl:"https://cdn.example.com/video/asset-001",
