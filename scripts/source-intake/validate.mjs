@@ -105,7 +105,7 @@ export function parseCandidateInput(input) {
 }
 
 function normalizeAuthMode(value) {
-  const normalized = text(value, 40).toLowerCase().replace(/[\\s-]+/g, "_");
+  const normalized = text(value, 40).toLowerCase().replace(/[\s-]+/g, "_");
   const modes = {
     none: "NONE", no_auth: "NONE", "không_cần_xác_thực": "NONE",
     api_key: "API_KEY", apikey: "API_KEY",
