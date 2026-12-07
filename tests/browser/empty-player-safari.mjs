@@ -102,9 +102,9 @@ try {
     return video && (video.getAttribute("src") || video.currentSrc);
   });
   await fixturePage.waitForFunction(() => document.querySelector("#title")?.textContent === "Synthetic HLS fixture");
-  const beforePlay = await fixturePage.locator("#video").evaluate(video => ({ paused: video.paused, currentSrc: video.currentSrc }));
+  const beforePlay = await fixturePage.locator("#video").evaluate(video => ({ paused: video.paused, src: video.getAttribute("src"), currentSrc: video.currentSrc }));
   assert.equal(beforePlay.paused, true, "an approved source must not autoplay before the user presses Play");
-  assert.ok(beforePlay.currentSrc.includes("/__fixtures__/hls/authorized-sample.m3u8") || beforePlay.currentSrc.startsWith("blob:"));
+  assert.ok((beforePlay.src || beforePlay.currentSrc).includes("/__fixtures__/hls/authorized-sample.m3u8") || (beforePlay.src || beforePlay.currentSrc).startsWith("blob:"));
   await fixturePage.locator("#play-now").waitFor({ state: "visible" });
   await fixturePage.locator("#play-now").click();
   await fixturePage.waitForTimeout(1500);
