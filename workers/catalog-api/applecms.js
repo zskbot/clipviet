@@ -106,9 +106,10 @@ export function parsePlayUrls(raw, playFrom) {
   return String(raw).split("$$$").map((line, li) => ({
     lineName: froms[li] || "线路" + (li + 1),
     episodes: line.split("#").filter(Boolean).map((segment, i) => {
-      const pos = segment.lastIndexOf("$");
+      const mediaStart = segment.indexOf("https://");
+      const pos = mediaStart > 0 ? segment.lastIndexOf("$", mediaStart - 1) : -1;
       const name = pos > -1 ? segment.slice(0, pos) : "";
-      const url = pos > -1 ? segment.slice(pos + 1) : segment;
+      const url = pos > -1 ? segment.slice(pos + 1) : "";
       let safeUrl = "";
       try {
         const parsed = new URL(url);
@@ -154,7 +155,7 @@ export function mapVideo(provider, row, env = {}) {
     playbackEnabled: false,
     playbackRightsApproved: false,
     rightsStatus: "METADATA_APPROVED",
-    lines: String(row.vod_play_from || "").split("$$").map((name, index) => ({ lineName: name || "线路" + (index + 1), episodes: [] }))
+    lines: String(row.vod_play_from || "").split("$$$").map((name, index) => ({ lineName: name || "线路" + (index + 1), episodes: [] }))
   };
 }
 async function fetchProviderJson(provider, params) {
@@ -205,12 +206,12 @@ export async function getProviderCategories(providerId, env) {
     name: String(item.type_name || "")
   })).filter(item => item.id && item.name);
   const parentIds = new Set(all.map(item => item.parentId).filter(Boolean));
-  return all.filter(item => !parentIds.has(item.id));
+  return all.filter(item => item.parentId !== 0 && !parentIds.has(item.id));
 }
 export async function listProviderVideos(providerId, options = {}, env) {
   const provider = getProvider(providerId, env);
   const page = Math.max(1, Math.min(1000000, Number.parseInt(options.page, 10) || 1));
-  const params = { ac: "detail", pg: page, limit: 30 };
+  const params = { ac: "detail", pg: page };
   if (options.categoryId) params.t = String(options.categoryId).slice(0, 20);
   if (options.keyword) params.wd = String(options.keyword).trim().slice(0, 100);
   const payload = await fetchProviderJson(provider, params);

@@ -16,6 +16,13 @@ test("MacCMS parser preserves dollar signs inside the media URL and fills an emp
   assert.equal(item.url, "https://cdn.example.com/video$token.m3u8");
 });
 
+test("MacCMS parser supports dollar signs in labels and signed URLs", () => {
+  const [item] = parseMacCmsPlayUrl("Premium$HD$https://cdn.example.com/video$signature.m3u8", "Primary");
+  assert.equal(item.label, "Premium$HD");
+  assert.equal(item.url, "https://cdn.example.com/video$signature.m3u8");
+  assert.equal(item.lineName, "Primary");
+});
+
 test("MacCMS providers are opt-in; no unreviewed source is contacted by default", async () => {
   const originalFetch = globalThis.fetch;
   let calls = 0;
@@ -140,8 +147,9 @@ test("MacCMS categories use ac=list and expose leaf categories only", async () =
       list: [],
       class: [
         { type_id: 10, type_pid: 0, type_name: "Parent" },
-        { type_id: 11, type_pid: 10, type_name: "Leaf" },
-        { type_id: 12, type_pid: 0, type_name: "Other parent" }
+        { type_id: 11, type_pid: 10, type_name: "Intermediate" },
+        { type_id: 12, type_pid: 11, type_name: "Leaf" },
+        { type_id: 13, type_pid: 0, type_name: "Other parent" }
       ]
     }), { status: 200, headers: { "content-type": "application/json" } });
   };
@@ -165,7 +173,7 @@ test("MacCMS categories use ac=list and expose leaf categories only", async () =
     };
     const categories = await getMacCmsCategories("souavzy", env);
     assert.equal(requestedUrl.searchParams.get("ac"), "list");
-    assert.deepEqual(categories, [{ id: 11, parentId: 10, name: "Leaf" }]);
+    assert.deepEqual(categories, [{ id: 12, parentId: 11, name: "Leaf" }]);
   } finally {
     globalThis.fetch = originalFetch;
   }
