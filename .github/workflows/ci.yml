@@ -11,6 +11,8 @@ on:
       - "site/player-controls.js"
       - "site/watch/**"
       - "workers/catalog-metadata-preview/**"
+      - "lib/maccms-provider.mjs"
+      - "lib/provider-rights-gate.mjs"
       - "tests/**"
       - ".github/workflows/ci.yml"
   workflow_dispatch:
@@ -19,7 +21,7 @@ permissions:
   contents: read
 
 jobs:
-  empty-catalog-and-rights:
+  adapter-and-rights:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -27,16 +29,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Validate JavaScript syntax
+      - name: Validate adapter and player syntax
         run: |
           set -eu
-          for file in site/app.js site/player-controls.js site/watch/source-player.js workers/catalog-metadata-preview/index.js; do
+          for file in lib/maccms-provider.mjs lib/provider-rights-gate.mjs site/app.js site/player-controls.js site/watch/source-player.js workers/catalog-metadata-preview/index.js; do
             node --input-type=module --check < "$file"
           done
-      - name: Run empty-state, metadata contract and rights-gate tests
+      - name: Run AppleCMS adapter and rights-gate tests
         run: |
           node --test \
+            tests/maccms-provider.test.mjs \
+            tests/provider-rights-gate.test.mjs \
             tests/empty-catalog-preview.test.mjs \
             tests/video-api-contract.test.mjs \
-            tests/video-search-contract.test.mjs \
-            tests/provider-rights-gate.test.mjs
+            tests/video-search-contract.test.mjs
