@@ -304,7 +304,7 @@ async function handle(request, env) {
     const page = Math.max(1, Math.min(1000000, Number.parseInt(url.searchParams.get("page") || "1", 10) || 1));
     if (!ids.length) return json({
       success: true, provider: null, items: [], page, pageCount: 0, total: 0,
-      limit: PAGE_SIZE, playbackEnabled: false, catalogMode: "metadata-only",
+      limit: 0, playbackEnabled: false, catalogMode: "metadata-only",
       empty: true, code: "NO_APPROVED_METADATA_SOURCE",
       providers: PROVIDERS.map(provider => providerStatus(provider, env))
     }, 200, cors);
@@ -316,7 +316,7 @@ async function handle(request, env) {
       } catch (error) { lastError = error; if (requested) break; }
     }
     const status = lastError?.status || 502;
-    return json({ success: false, error: status === 403 ? "No provider is approved for metadata access" : "AppleCMS providers are unavailable", code: lastError?.code || "PROVIDER_UNAVAILABLE", providers: PROVIDERS.map(provider => providerStatus(provider, env)), items: [], total: 0, page, pageCount: 0, limit: PAGE_SIZE, playbackEnabled: false }, status, cors);
+    return json({ success: false, error: status === 403 ? "No provider is approved for metadata access" : "AppleCMS providers are unavailable", code: lastError?.code || "PROVIDER_UNAVAILABLE", providers: PROVIDERS.map(provider => providerStatus(provider, env)), items: [], total: 0, page, pageCount: 0, limit: 0, playbackEnabled: false }, status, cors);
   }
   const playbackParts = path.split("/");
   const playbackMatch = playbackParts.length === 7 && playbackParts[1] === "api" && playbackParts[2] === "providers" && playbackParts[4] === "videos" && playbackParts[6] === "playback" ? [null, playbackParts[3], playbackParts[5]] : null;
