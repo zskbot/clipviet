@@ -52,6 +52,24 @@ let activeCategoryId = "";
 let activeCategoryName = "";
 function renderCategories(values) {
   categoryRoot.replaceChildren();
+  const homeGrid = $("#home-category-grid");
+  const homeEmpty = $("#home-categories-empty");
+  if (homeGrid) {
+    homeGrid.replaceChildren();
+    for (const category of values) {
+      const link = document.createElement("a");
+      link.className = "home-category-card";
+      link.href = "./browse/?categoryId=" + encodeURIComponent(category.id);
+      const title = document.createElement("strong");
+      title.textContent = category.name;
+      const label = document.createElement("small");
+      label.textContent = "DANH MỤC ĐÃ XÁC MINH";
+      link.append(title, label);
+      homeGrid.append(link);
+    }
+    homeGrid.hidden = values.length === 0;
+  }
+  if (homeEmpty) homeEmpty.hidden = values.length > 0;
   const all = { id: "", name: "Tất cả" };
   [all, ...values].forEach((category) => {
     const button = document.createElement("button");
@@ -126,7 +144,7 @@ function render(options = {}) {
       pageSize = Math.max(1, Number(payload.limit) || 30);
       totalPages = Math.max(0, Number(payload.pageCount) || Math.ceil(totalResults / pageSize));
       if (!rows.length) {
-        if (!append) renderEmptyCatalog("Catalog hiện chưa có video đủ điều kiện phát.");
+        if (!append) renderEmptyCatalog(query.trim() ? "Không tìm thấy video phù hợp." : "Chưa có video. Thư viện sẽ hiển thị nội dung sau khi metadata và quyền phân phối được xác minh.");
         return;
       }
       currentPage = Math.max(1, Math.min(requestedPage, totalPages || 1));
