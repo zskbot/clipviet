@@ -1,6 +1,8 @@
 name: ClipViet staging CI
 
 on:
+  push:
+    branches: ["staging/authorized-video-platform-20261207"]
   pull_request:
     branches: [main]
     paths:
