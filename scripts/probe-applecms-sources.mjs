@@ -73,7 +73,7 @@ async function requestJson(source, params) {
   throw lastError || new Error("REQUEST_FAILED");
 }
 
-async function check(source, operation, params, validate) {
+async function check(source, operation, params, validate, keepPayload = false) {
   const started = Date.now();
   try {
     const payload = await requestJson(source, params);
@@ -108,7 +108,7 @@ async function probeSource(source) {
         : 0
     },
     error: "MISSING_CLASS_ARRAY"
-  }));
+  }), true);
   results.push(categories);
   await delay(250);
 
