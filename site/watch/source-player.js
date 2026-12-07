@@ -14,6 +14,20 @@ let episodeIndex = 0;
 let hls = null;
 let watchdog = null;
 let selectedQuality = "auto";
+let hlsScriptPromise = null;
+function loadHlsLibrary() {
+  if (window.Hls) return Promise.resolve(window.Hls);
+  if (hlsScriptPromise) return hlsScriptPromise;
+  hlsScriptPromise = new Promise((resolve, reject) => {
+    const script = document.createElement("script");
+    script.src = "https://cdn.jsdelivr.net/npm/hls.js@1";
+    script.crossOrigin = "anonymous";
+    script.onload = () => window.Hls ? resolve(window.Hls) : reject(new Error("Không khởi tạo được HLS.js"));
+    script.onerror = () => reject(new Error("Không tải được bộ giải mã HLS"));
+    document.head.append(script);
+  });
+  return hlsScriptPromise;
+}
 // Only offer manual resolution levels advertised by the active HLS manifest.
 const imageDefaults = { brightness: 100, contrast: 100, saturation: 100 };
 const imageSettings = { ...imageDefaults };
@@ -121,7 +135,7 @@ function applyQuality() {
   if (selectedQuality === "auto") hls.currentLevel = -1;
   else hls.currentLevel = Number(selectedQuality);
 }
-function play() {
+async function play() {
   if (!isPlaybackAuthorized(data)) { failed("Quyền phát chưa được xác minh, đã hết hạn hoặc chưa được cấp phép cho nội dung này."); return; }
   const episode = currentEpisode();
   if (!episode || typeof episode.url !== "string") { failed("Không có URL phát hợp lệ."); return; }
@@ -161,7 +175,11 @@ function play() {
     video.load();
     resetQuality("Tự động · HLS Safari");
     $("quality-note").textContent = "Safari iPhone sử dụng bộ giải mã HLS tích hợp và tự điều chỉnh chất lượng theo mạng. Không phải phiên bản Safari nào cũng cho chọn mức thủ công.";
-  } else if (isHls && window.Hls?.isSupported()) {
+  } else if (isHls) {
+    let Hls;
+    try { Hls = await loadHlsLibrary(); }
+    catch (error) { failed(error.message || "Không thể tải HLS.js."); return; }
+    if (!Hls.isSupported()) { failed("Thiết bị không hỗ trợ HLS/MSE."); return; }
     hls = new Hls({
       enableWorker: true,
       lowLatencyMode: false,
@@ -194,9 +212,6 @@ function play() {
       if (detail.type === Hls.ErrorTypes.MEDIA_ERROR) hls.recoverMediaError();
       else failed("HLS lỗi: " + detail.details + ".");
     });
-  } else if (isHls) {
-    failed("Thiết bị không hỗ trợ HLS. Thử mở bằng Safari hoặc đổi đường phát.");
-    return;
   } else {
     video.src = mediaUrl.href;
     video.load();
