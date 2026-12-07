@@ -247,3 +247,53 @@ test("upstream HTTP failures surface as typed ProviderError after one retry", as
     globalThis.fetch = originalFetch;
   }
 });
+
+test("an empty upstream search is a successful empty page, not a provider failure", async () => {
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => {
+    calls += 1;
+    return jsonResponse({ code: 1, page: 1, pagecount: 0, total: 0, limit: 10, list: [] });
+  };
+  try {
+    const result = await listMacCmsVideos("souavzy", { page: 1, keyword: "no-match" }, rightsEnv());
+    assert.equal(calls, 1);
+    assert.equal(result.state, "empty");
+    assert.deepEqual(result.items, []);
+    assert.equal(result.total, 0);
+    assert.equal(result.hasNextPage, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("invalid upstream JSON is surfaced as a typed provider error", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response("{not-json", {
+    status: 200,
+    headers: { "content-type": "application/json" }
+  });
+  try {
+    await assert.rejects(
+      listMacCmsVideos("souavzy", { page: 1 }, rightsEnv()),
+      error => error instanceof ProviderError &&
+        error.providerId === "souavzy" &&
+        error.code === "PROVIDER_INVALID_JSON"
+    );
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("detail lookup returns null for an unknown source-scoped ID without leaking a stream", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => jsonResponse({
+    code: 1, page: 1, pagecount: 0, total: 0, limit: 20, list: []
+  });
+  try {
+    assert.equal(await getMacCmsVideoById("maccms:souavzy:missing", rightsEnv()), null);
+    assert.equal(await getMacCmsVideoById("souavzy:42", rightsEnv()), null);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
