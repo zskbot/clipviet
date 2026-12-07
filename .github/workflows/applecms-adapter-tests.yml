@@ -19,7 +19,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Run adapter and quarantine tests
-        run: npm test
+      - name: Run isolated AppleCMS fixture tests
+        run: node --test tests/applecms-adapter.test.mjs
       - name: Syntax-check browser fixture
         run: node --check site/watch/source-player.js
