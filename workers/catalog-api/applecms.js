@@ -147,7 +147,7 @@ export function mapVideo(provider, row, env = {}) {
     playbackEnabled: false,
     playbackRightsApproved: false,
     rightsStatus: "METADATA_APPROVED",
-    lines: String(row.vod_play_from || "").split("$$" ).map((name, index) => ({ lineName: name || "线路" + (index + 1), episodes: [] }))
+    lines: String(row.vod_play_from || "").split("$$").map((name, index) => ({ lineName: name || "线路" + (index + 1), episodes: [] }))
   };
 }
 async function fetchProviderJson(provider, params) {
