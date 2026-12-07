@@ -5,7 +5,7 @@
 - `src/providers/applecms/adapter.mjs`: reusable AppleCMS V10 adapter.
 - `tests/applecms-adapter.test.mjs`: parser, mapping, paging, search, detail, error and rights-gate tests.
 - `site/diagnostics/hls-fixture.html`: browser-only HLS sample harness for authorized device QA.
-- `.github/workflows/applecms-adapter-tests.yml`: Node 22 fixture-only test workflow.
+- `scripts/sync-pages-catalog.mjs`: Cloudflare Pages Preview build runs the fixture-only adapter test and existing provider-rights contract tests.
 
 ## Provider contract
 
