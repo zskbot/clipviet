@@ -1,171 +1,248 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseMacCmsPlayUrl, normalizeMacCmsItem, getMacCmsFeed, getMacCmsCategories } from "../lib/maccms-provider.mjs";
+import {
+  ProviderError,
+  parseMacCmsPlayUrl,
+  groupMacCmsPlayUrls,
+  normalizeMacCmsItem,
+  listMacCmsVideos,
+  getMacCmsCategories,
+  getMacCmsVideoById
+} from "../lib/maccms-provider.mjs";
 
-test("MacCMS play URL parser handles route and episode delimiters", () => {
-  const items = parseMacCmsPlayUrl("HD$https://cdn.example.com/a.m3u8#Tập 2$https://cdn.example.com/b.mp4$$$Backup$https://cdn.example.com/c.mp4");
-  assert.deepEqual(items.map(item => item.label), ["HD", "Tập 2", "Backup"]);
-  assert.equal(items[1].url, "https://cdn.example.com/b.mp4");
-  assert.equal(items[2].routeIndex, 1);
+const provider = {
+  id: "souavzy",
+  name: "Souavzy fixture",
+  apiUrl: "https://api.souavzy.vip/api.php/provide/vod/"
+};
+
+function rightsEnv({ providers = [provider], videoIds = ["42"], playbackMode = "owner_hosted_stream" } = {}) {
+  const providerRights = Object.fromEntries(providers.map(item => [
+    `maccms:${item.id}`,
+    {
+      approved: true,
+      enabled: true,
+      rightsHolder: "Fixture rights holder",
+      licenseReference: "FIXTURE-LICENSE-001",
+      evidenceUrl: "https://rights.example.test/provider-evidence",
+      documentationUrl: "https://rights.example.test/provider-docs",
+      expiresAt: "2099-01-01T00:00:00.000Z",
+      authMode: "none",
+      playbackMode,
+      regions: ["VN"]
+    }
+  ]));
+  const videoRights = {};
+  for (const item of providers) {
+    for (const id of videoIds) {
+      videoRights[`maccms:${item.id}:${id}`] = {
+        providerId: `maccms:${item.id}`,
+        approved: true,
+        enabled: true,
+        rightsHolder: "Fixture rights holder",
+        licenseReference: "FIXTURE-LICENSE-001",
+        creator: "Fixture creator",
+        sourceContentId: String(id),
+        sourceUrl: "https://catalog.example.test/video/" + id,
+        evidenceUrl: "https://rights.example.test/video-evidence/" + id,
+        expiresAt: "2099-01-01T00:00:00.000Z",
+        sourceVerified: true,
+        ownershipVerified: true,
+        performerAgeVerified: true,
+        performerConsentVerified: true,
+        permittedUses: ["metadata_only", "owner_hosted_stream"],
+        regions: ["VN"]
+      };
+    }
+  }
+  return {
+    VIDEO_MACCMS_PROVIDERS_JSON: JSON.stringify(providers),
+    VIDEO_API_ALLOWED_HOSTS: providers.map(item => new URL(item.apiUrl).hostname).join(","),
+    VIDEO_MEDIA_ALLOWED_HOSTS: "media.example.test",
+    VIDEO_PROVIDER_RIGHTS_JSON: JSON.stringify(providerRights),
+    VIDEO_VIDEO_RIGHTS_JSON: JSON.stringify(videoRights)
+  };
+}
+
+function jsonResponse(payload, status = 200) {
+  return new Response(JSON.stringify(payload), {
+    status,
+    headers: { "content-type": "application/json" }
+  });
+}
+
+test("playlist parser uses the final dollar delimiter and preserves route and episode metadata", () => {
+  const parsed = parseMacCmsPlayUrl(
+    "Episode $ Special$https://media.example.test/one.m3u8#Episode 2$https://media.example.test/two.m3u8$$$Backup$https://media.example.test/backup.m3u8",
+    "Primary$$$Backup"
+  );
+  assert.equal(parsed.length, 3);
+  assert.equal(parsed[0].label, "Episode $ Special");
+  assert.equal(parsed[0].url, "https://media.example.test/one.m3u8");
+  assert.equal(parsed[1].episodeIndex, 1);
+  assert.equal(parsed[2].routeIndex, 1);
+  assert.equal(parsed[2].lineName, "Backup");
+
+  const groups = groupMacCmsPlayUrls(parsed);
+  assert.equal(groups.length, 2);
+  assert.deepEqual(groups[0].episodes.map(item => item.name), ["Episode $ Special", "Episode 2"]);
+  assert.equal(groups[1].lineName, "Backup");
 });
 
-
-test("MacCMS parser preserves dollar signs inside the media URL and fills an empty episode label", () => {
-  const [item] = parseMacCmsPlayUrl("$https://cdn.example.com/video$token.m3u8");
+test("playlist parser supplies a fallback label for an empty episode name", () => {
+  const [item] = parseMacCmsPlayUrl("$https://media.example.test/video.m3u8");
   assert.equal(item.label, "Tập 1");
-  assert.equal(item.url, "https://cdn.example.com/video$token.m3u8");
 });
 
-test("MacCMS providers are opt-in; no unreviewed source is contacted by default", async () => {
+test("playlist parser ignores malformed entries and non-HTTPS media URLs", () => {
+  assert.deepEqual(parseMacCmsPlayUrl("malformed#HTTP$http://media.example.test/a.mp4"), []);
+});
+
+test("unapproved AppleCMS providers are never contacted", async () => {
   const originalFetch = globalThis.fetch;
   let calls = 0;
   globalThis.fetch = async () => { calls += 1; throw new Error("unexpected upstream request"); };
   try {
-    const result = await getMacCmsFeed({});
-    assert.deepEqual(result.results, []);
-    assert.deepEqual(result.providers, []);
+    const result = await listMacCmsVideos("souavzy", { page: 1 }, {
+      VIDEO_MACCMS_PROVIDERS_JSON: JSON.stringify([provider]),
+      VIDEO_API_ALLOWED_HOSTS: "api.souavzy.vip"
+    });
+    assert.deepEqual(result.items, []);
+    assert.equal(result.state, "rights_pending");
     assert.equal(calls, 0);
   } finally {
     globalThis.fetch = originalFetch;
   }
 });
 
-test("MacCMS parser ignores malformed and non-HTTPS playback URLs", () => {
-  assert.deepEqual(parseMacCmsPlayUrl("bad-entry#NoUrl$http://cdn.example.com/a.mp4"), []);
+test("normalized IDs are unique across providers even when upstream vod_id values collide", () => {
+  const second = { ...provider, id: "apiyutu", name: "ApiYutu fixture", apiUrl: "https://apiyutu.com/api.php/provide/vod/" };
+  const firstItem = normalizeMacCmsItem({ vod_id: 42, vod_name: "First" }, provider, {});
+  const secondItem = normalizeMacCmsItem({ vod_id: 42, vod_name: "Second" }, second, {});
+  assert.notEqual(firstItem.uid, secondItem.uid);
+  assert.equal(firstItem.uid, "souavzy:42");
+  assert.equal(secondItem.uid, "apiyutu:42");
 });
 
-test("MacCMS list item maps provider metadata and only allows configured media hosts", () => {
-  const item = normalizeMacCmsItem({
-    vod_id: 123,
-    vod_name: "Video title",
-    type_name: "JAV",
-    vod_year: "2025",
-    vod_pic: "https://images.example.com/poster.jpg",
-    vod_play_url: "HD$https://media.example.com/video.m3u8"
-  }, { id: "test", name: "Test provider" });
-  assert.equal(item.id, "maccms:test:123");
-  assert.equal(item.category, "JAV");
-  assert.equal(item.videoUrl, "");
-});
-
-
-test("MacCMS video feed uses ac=detail and preserves provider pagination metadata", async () => {
+test("list supports pagination, category and UTF-8 keyword query parameters", async () => {
   const originalFetch = globalThis.fetch;
   let requestedUrl;
-  let requestedHeaders;
-  globalThis.fetch = async (input, options) => {
+  globalThis.fetch = async input => {
     requestedUrl = new URL(String(input));
-    requestedHeaders = options?.headers || {};
-    return new Response(JSON.stringify({
-      code: 1, page: 1, pagecount: 3, total: 240, limit: 100,
+    return jsonResponse({
+      code: 1, page: 2, pagecount: 9, total: 81, limit: 10,
       list: [{
-        vod_id: 42, vod_name: "Fixture video", type_name: "Fixture category",
-        vod_year: "2026", vod_play_url: "HLS$https://media.example.test/fixture.m3u8"
+        vod_id: 42, vod_name: "Fixture video", type_id: 67, type_name: "Leaf category",
+        vod_year: "2026", vod_pic: "https://images.example.test/poster.jpg",
+        vod_play_from: "Primary",
+        vod_play_url: "Episode 1$https://media.example.test/fixture.m3u8"
       }]
-    }), { status: 200, headers: { "content-type": "application/json" } });
+    });
   };
   try {
-    const env = {
-      VIDEO_MACCMS_PROVIDERS_JSON: JSON.stringify([{
-        id: "souavzy", name: "Souavzy Main",
-        apiUrl: "https://api.souavzy.vip/api.php/provide/vod/"
-      }]),
-      VIDEO_API_ALLOWED_HOSTS: "api.souavzy.vip",
-      VIDEO_MEDIA_ALLOWED_HOSTS: "media.example.test",
-      VIDEO_PROVIDER_RIGHTS_JSON: JSON.stringify({
-        "maccms:souavzy": {
-          approved: true,
-          enabled: true,
-          rightsHolder: "Test rights holder",
-          licenseReference: "TEST-LICENSE-001",
-          evidenceUrl: "https://rights.example.test/provider-evidence",
-          documentationUrl: "https://rights.example.test/provider-docs",
-          expiresAt: "2099-01-01T00:00:00.000Z",
-          authMode: "none",
-          playbackMode: "owner_hosted_stream",
-          regions: ["VN"]
-        }
-      }),
-      VIDEO_VIDEO_RIGHTS_JSON: JSON.stringify({
-        "maccms:souavzy:42": {
-          providerId: "maccms:souavzy",
-          approved: true,
-          enabled: true,
-          rightsHolder: "Test rights holder",
-          licenseReference: "TEST-LICENSE-001",
-          creator: "Test creator",
-          sourceContentId: "42",
-          sourceUrl: "https://api.souavzy.vip/video/42",
-          evidenceUrl: "https://rights.example.test/video-evidence/42",
-          expiresAt: "2099-01-01T00:00:00.000Z",
-          sourceVerified: true,
-          ownershipVerified: true,
-          performerAgeVerified: true,
-          performerConsentVerified: true,
-          permittedUses: ["metadata_only", "owner_hosted_stream"],
-          regions: ["VN"]
-        }
-      })
-    };
-    const result = await getMacCmsFeed(env);
+    const result = await listMacCmsVideos("souavzy", {
+      page: 2, categoryId: 67, keyword: "中文"
+    }, rightsEnv());
     assert.equal(requestedUrl.searchParams.get("ac"), "detail");
-    assert.equal(requestedUrl.searchParams.get("pg"), "1");
-    assert.equal(requestedUrl.searchParams.has("pagesize"), false);
-    assert.equal(requestedHeaders.Accept, "application/json");
-    assert.equal(requestedHeaders["User-Agent"], "ClipViet-MacCMS-Adapter/1.0");
-    assert.equal(result.results.length, 1);
-    assert.equal(result.results[0].title, "Fixture video");
-    assert.equal(result.results[0].videoUrl, "https://media.example.test/fixture.m3u8");
-    const provider = result.providers[0];
-    assert.equal(provider.id, "souavzy");
-    assert.equal(provider.name, "Souavzy Main");
-    assert.equal(provider.count, 1);
-    assert.equal(provider.page, 1);
-    assert.equal(provider.pageCount, 3);
-    assert.equal(provider.total, 240);
-    assert.equal(provider.limit, 100);
-    assert.equal(provider.state, "ok");
+    assert.equal(requestedUrl.searchParams.get("pg"), "2");
+    assert.equal(requestedUrl.searchParams.get("t"), "67");
+    assert.equal(requestedUrl.searchParams.get("wd"), "中文");
+    assert.equal(result.page, 2);
+    assert.equal(result.pageCount, 9);
+    assert.equal(result.total, 81);
+    assert.equal(result.limit, 10);
+    assert.equal(result.hasNextPage, true);
+    assert.equal(result.items[0].uid, "souavzy:42");
+    assert.equal(result.items[0].lines[0].episodes[0].url, "https://media.example.test/fixture.m3u8");
   } finally {
     globalThis.fetch = originalFetch;
   }
 });
 
-test("MacCMS categories use ac=list and expose leaf categories only", async () => {
+test("categories request ac=list and return leaf nodes only", async () => {
   const originalFetch = globalThis.fetch;
   let requestedUrl;
   globalThis.fetch = async input => {
     requestedUrl = new URL(String(input));
-    return new Response(JSON.stringify({
+    return jsonResponse({
       code: 1,
       list: [],
       class: [
-        { type_id: 10, type_pid: 0, type_name: "Parent" },
-        { type_id: 11, type_pid: 10, type_name: "Leaf" },
-        { type_id: 12, type_pid: 0, type_name: "Other parent" }
+        { type_id: 10, type_pid: 0, type_name: "Root" },
+        { type_id: 11, type_pid: 10, type_name: "Intermediate" },
+        { type_id: 12, type_pid: 11, type_name: "Leaf" },
+        { type_id: 20, type_pid: 0, type_name: "Empty root" }
       ]
-    }), { status: 200, headers: { "content-type": "application/json" } });
+    });
   };
   try {
-    const env = {
-      VIDEO_MACCMS_PROVIDERS_JSON: JSON.stringify([{
-        id: "souavzy", name: "Souavzy Main",
-        apiUrl: "https://api.souavzy.vip/api.php/provide/vod/"
-      }]),
-      VIDEO_API_ALLOWED_HOSTS: "api.souavzy.vip",
-      VIDEO_PROVIDER_RIGHTS_JSON: JSON.stringify({
-        "maccms:souavzy": {
-          approved: true, enabled: true, rightsHolder: "Test rights holder",
-          licenseReference: "TEST-LICENSE-001",
-          evidenceUrl: "https://rights.example.test/provider-evidence",
-          documentationUrl: "https://rights.example.test/provider-docs",
-          expiresAt: "2099-01-01T00:00:00.000Z",
-          authMode: "none", playbackMode: "metadata_only", regions: ["VN"]
-        }
-      })
-    };
-    const categories = await getMacCmsCategories("souavzy", env);
+    const categories = await getMacCmsCategories("souavzy", rightsEnv());
     assert.equal(requestedUrl.searchParams.get("ac"), "list");
-    assert.deepEqual(categories, [{ id: 11, parentId: 10, name: "Leaf" }]);
+    assert.deepEqual(categories, [{ id: 12, parentId: 11, name: "Leaf" }]);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("detail uses ids lookup and exposes multiple lines only with playback permission", async () => {
+  const originalFetch = globalThis.fetch;
+  let requestedUrl;
+  globalThis.fetch = async input => {
+    requestedUrl = new URL(String(input));
+    return jsonResponse({
+      code: 1, page: 1, pagecount: 1, total: 1, limit: 20,
+      list: [{
+        vod_id: 42, vod_name: "Detail fixture", type_name: "Fixture",
+        vod_play_from: "Primary$$$Backup",
+        vod_play_url: "Episode 1$https://media.example.test/main.m3u8$$$Episode 1$https://media.example.test/backup.m3u8"
+      }]
+    });
+  };
+  try {
+    const result = await getMacCmsVideoById("maccms:souavzy:42", rightsEnv());
+    assert.equal(requestedUrl.searchParams.get("ac"), "detail");
+    assert.equal(requestedUrl.searchParams.get("ids"), "42");
+    assert.equal(result.playbackEnabled, true);
+    assert.equal(result.lines.length, 2);
+    assert.equal(result.lines[1].lineName, "Backup");
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("metadata-only provider approval never returns playable URLs", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => jsonResponse({
+    code: 1, page: 1, pagecount: 1, total: 1, limit: 20,
+    list: [{
+      vod_id: 42, vod_name: "Metadata fixture",
+      vod_play_url: "HD$https://media.example.test/video.m3u8"
+    }]
+  });
+  try {
+    const env = rightsEnv({ playbackMode: "metadata_only" });
+    const result = await getMacCmsVideoById("maccms:souavzy:42", env);
+    assert.equal(result.playbackEnabled, false);
+    assert.equal(result.videoUrl, "");
+    assert.deepEqual(result.lines, []);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test("upstream HTTP failures surface as typed ProviderError after one retry", async () => {
+  const originalFetch = globalThis.fetch;
+  let calls = 0;
+  globalThis.fetch = async () => { calls += 1; return jsonResponse({ error: "unavailable" }, 503); };
+  try {
+    await assert.rejects(
+      listMacCmsVideos("souavzy", { page: 1 }, rightsEnv()),
+      error => error instanceof ProviderError &&
+        error.providerId === "souavzy" &&
+        error.status === 503 &&
+        error.code === "PROVIDER_HTTP_ERROR"
+    );
+    assert.equal(calls, 2);
   } finally {
     globalThis.fetch = originalFetch;
   }
