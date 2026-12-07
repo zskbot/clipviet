@@ -32,7 +32,6 @@ try {
   assert.deepEqual(playbackRequests, [], "empty player must not call Playback API without a selected video");
   console.log("PASS WebKit iPhone viewport: empty player is idle; no media or Playback API requests");
 
-  await page.goto(baseURL, { waitUntil: "networkidle" });
   await page.route(/\/api\/catalog\/categories/, route => route.fulfill({
     status: 200, contentType: "application/json",
     body: JSON.stringify({ success: true, data: [], categories: [], count: 0, playbackEnabled: false, empty: true })
@@ -41,7 +40,8 @@ try {
     status: 200, contentType: "application/json",
     body: JSON.stringify({ success: true, items: [], page: 1, pageCount: 0, total: 0, limit: 30, playbackEnabled: false, empty: true })
   }));
-  await page.reload({ waitUntil: "networkidle" });
+  await page.goto(baseURL, { waitUntil: "networkidle" });
+  await page.locator("#confirm-age").click();
   const search = page.locator("#search");
   assert.equal(await search.isVisible(), true, "search must be visible on the homepage");
   assert.match(await page.locator("#empty-state").textContent(), /Chưa có video|Không tìm thấy video/);
