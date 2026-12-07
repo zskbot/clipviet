@@ -197,7 +197,7 @@ export async function getProviderCategories(providerId, env) {
 export async function listProviderVideos(providerId, options = {}, env) {
   const provider = getProvider(providerId, env);
   const page = Math.max(1, Math.min(1000000, Number.parseInt(options.page, 10) || 1));
-  const params = { ac: "detail", pg: page, limit: 30 };
+  const params = { ac: "detail", pg: page };
   if (options.categoryId) params.t = String(options.categoryId).slice(0, 20);
   if (options.keyword) params.wd = String(options.keyword).trim().slice(0, 100);
   const payload = await fetchProviderJson(provider, params);
