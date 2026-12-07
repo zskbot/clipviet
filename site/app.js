@@ -60,11 +60,20 @@ function renderCategories(values) {
       const link = document.createElement("a");
       link.className = "home-category-card";
       link.href = "./browse/?categoryId=" + encodeURIComponent(category.id);
+      const mark = document.createElement("span");
+      mark.className = "home-category-mark";
+      mark.textContent = String(values.indexOf(category) + 1).padStart(2, "0");
+      const copy = document.createElement("span");
+      copy.className = "home-category-copy";
       const title = document.createElement("strong");
       title.textContent = category.name;
       const label = document.createElement("small");
-      label.textContent = "DANH MỤC ĐÃ XÁC MINH";
-      link.append(title, label);
+      label.textContent = "METADATA ĐÃ DUYỆT";
+      copy.append(title, label);
+      const arrow = document.createElement("span");
+      arrow.className = "home-category-arrow";
+      arrow.textContent = "↗";
+      link.append(mark, copy, arrow);
       homeGrid.append(link);
     }
     homeGrid.hidden = values.length === 0;
