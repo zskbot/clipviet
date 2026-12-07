@@ -17,7 +17,7 @@ The adapter exposes:
 - `getById(id)`: calls `ac=detail&ids=...` and returns normalized metadata only.
 - `getPlayback(id, videoRights)`: separately checks provider and per-video rights before requesting detail and parsing playlist data. It also requires an explicit per-video media-host allowlist and accepts HTTPS URLs only.
 
-The pure `parsePlayUrls(raw, playFrom)` parser supports the AppleCMS `$$$` line separator and `#` episode separator. It uses `lastIndexOf("$", urlStart)` to find the last delimiter before the URL scheme, preserving dollar signs inside a URL. Parsing a fixture is not authorization to publish or play the resulting URL.
+Requests use a 15-second timeout, JSON Accept header, an adapter User-Agent, and one 500 ms retry for upstream errors. The pure `parsePlayUrls(raw, playFrom)` parser supports the AppleCMS `$$$` line separator and `#` episode separator. It uses `lastIndexOf("$", urlStart)` to find the last delimiter before the URL scheme, preserving dollar signs inside a URL. Parsing a fixture is not authorization to publish or play the resulting URL.
 
 ## Quarantine defaults
 
@@ -46,7 +46,7 @@ This fixture is independent from all AppleCMS sources. A successful desktop buil
 
 ## Test coverage
 
-Run `node --test tests/applecms-adapter.test.mjs` with Node 22 or later. Tests cover leaf categories, metadata normalization, provider-scoped IDs, dollar-delimiter parsing, multiple lines and episodes, query parameters and pagination, upstream HTTP errors, zero-network quarantine behavior, and playback denial without per-video rights. The Pages build also runs the existing repository rights/provider contract tests.
+Run `node --test tests/applecms-adapter.test.mjs` with Node 22 or later. Tests cover leaf categories, metadata normalization, provider-scoped IDs, dollar-delimiter parsing, multiple lines and episodes, query parameters and pagination, upstream HTTP errors/retry behavior, zero-network quarantine behavior, and playback denial without per-video rights. The Pages build also runs the existing repository rights/provider contract tests.
 
 ## Deployment boundary
 
