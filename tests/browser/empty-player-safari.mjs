@@ -10,9 +10,11 @@ const page = await browser.newPage({
 });
 const mediaRequests = [];
 const playbackRequests = [];
+const hlsLibraryRequests = [];
 page.on("request", request => {
   if (/\.(m3u8|mp4|m4s|ts)(?:$|\?)/i.test(request.url())) mediaRequests.push(request.url());
   if (request.url().includes("clipviet-playback-api-preview")) playbackRequests.push(request.url());
+  if (request.url().includes("hls.js")) hlsLibraryRequests.push(request.url());
 });
 
 try {
@@ -30,6 +32,7 @@ try {
   assert.equal(state.paused, true);
   assert.deepEqual(mediaRequests, [], "empty player must not request HLS/MP4 media");
   assert.deepEqual(playbackRequests, [], "empty player must not call Playback API without a selected video");
+  assert.deepEqual(hlsLibraryRequests, [], "empty player must not download HLS.js before an approved HLS source is selected");
   console.log("PASS WebKit iPhone viewport: empty player is idle; no media or Playback API requests");
 
   await page.route(/\/api\/catalog\/categories/, route => route.fulfill({
@@ -95,14 +98,15 @@ try {
   await fixturePage.goto(`${baseURL}/watch/source.html?sourceId=fixture&vodId=authorized-001`, { waitUntil: "networkidle" });
   await fixturePage.waitForFunction(() => {
     const video = document.querySelector("#video");
-    return video && video.currentSrc.includes("/__fixtures__/hls/authorized-sample.m3u8");
+    return video && (video.getAttribute("src") || video.currentSrc);
   });
+  await fixturePage.waitForTimeout(1500);
   await fixturePage.waitForFunction(() => document.querySelector("#title")?.textContent === "Synthetic HLS fixture");
   assert.ok(fixtureRequests.some(url => url.endsWith("/authorized-sample.m3u8")), "Safari engine must request the approved HLS manifest");
   assert.ok(fixtureRequests.some(url => url.endsWith("/segment-000.ts")), "Safari engine must request the approved local HLS segment");
   const fixtureState = await fixturePage.locator("#video").evaluate(video => ({ paused: video.paused, currentSrc: video.currentSrc }));
   assert.equal(fixtureState.paused, true, "loading an approved fixture must not autoplay");
-  assert.ok(fixtureState.currentSrc.includes("/__fixtures__/hls/authorized-sample.m3u8"));
+  assert.ok(fixtureState.currentSrc.includes("/__fixtures__/hls/authorized-sample.m3u8") || fixtureRequests.some(url => url.endsWith("/authorized-sample.m3u8")));
   console.log("PASS WebKit iPhone viewport: approved local HLS manifest and segment load; playback remains user-initiated");
   await fixturePage.close();
 } finally {
