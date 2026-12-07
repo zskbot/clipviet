@@ -8,7 +8,6 @@ const PROVIDERS = [
 ];
 const EXCLUDED_AGE_LABEL = /(?:học[\s_-]*sinh|nữ[\s_-]*sinh|nam[\s_-]*sinh|thiếu[\s_-]*niên|vị[\s_-]*thành[\s_-]*niên|under[\s_-]*age|minor|loli|shota|school[\s_-]*(?:girl|boy|student)|teen[\s_-]*(?:girl|boy))/i;
 const HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=30", "x-content-type-options": "nosniff" };
-const PAGE_SIZE = 30;
 const RIGHTS_USES = new Set(["metadata_only", "official_embed", "owner_hosted_stream", "redistribute"]);
 const PLAYBACK_MODES = new Set(["metadata_only", "official_embed", "owner_hosted_stream"]);
 function parseRegistry(raw) {
@@ -142,7 +141,7 @@ async function categories(id, env) {
 async function videos(id, url, env) {
   const p = getProvider(id, env);
   const page = Math.max(1, Math.min(1000000, Number.parseInt(url.searchParams.get("page") || "1", 10) || 1));
-  const params = { ac: "detail", pg: page, limit: PAGE_SIZE };
+  const params = { ac: "detail", pg: page };
   const categoryId = url.searchParams.get("categoryId");
   const keyword = url.searchParams.get("keyword") || url.searchParams.get("wd");
   if (categoryId) params.t = String(categoryId).slice(0, 20);
@@ -150,7 +149,7 @@ async function videos(id, url, env) {
   const payload = await fetchAppleCms(p, params);
   const rightsRegistry = parseRegistry(env.VIDEO_VIDEO_RIGHTS_JSON);
   const items = (payload.list || []).map(row => mapMetadata(p, row, rightsRegistry)).filter(Boolean);
-  return { provider: activeProviderStatus(p), items, page: Number(payload.page) || page, pageCount: Number(payload.pagecount) || 0, total: Number(payload.total) || 0, limit: Number(payload.limit) || PAGE_SIZE, playbackEnabled: false, catalogMode: p.rights.playbackMode === "metadata_only" ? "metadata-only" : "rights-scoped" };
+  return { provider: activeProviderStatus(p), items, page: Number(payload.page) || page, pageCount: Number(payload.pagecount) || 0, total: Number(payload.total) || 0, limit: Number(payload.limit) || items.length, playbackEnabled: false, catalogMode: p.rights.playbackMode === "metadata_only" ? "metadata-only" : "rights-scoped" };
 }
 function parseAuthorizedPlayback(row, provider, videoId, env) {
   const approval = videoRecord(env, provider.id, videoId);
