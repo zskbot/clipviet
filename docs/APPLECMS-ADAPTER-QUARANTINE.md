@@ -31,7 +31,7 @@ The five source IDs from the supplied integration specification are represented 
 
 Each defaults to `PENDING_RIGHTS`, `quarantined=true`, `metadataApproved=false`, and `playbackApproved=false`. The registry stores environment-variable names, not upstream URLs. `providerStatus()` does not probe any endpoint. The adapter rejects categories, list, search, and detail calls before invoking fetch while a provider remains quarantined.
 
-No production source URL is configured by this implementation. Do not add a source URL or change a provider to `METADATA_ONLY` / `PLAYBACK_APPROVED` until the relevant rights evidence is reviewed and approved. Playback additionally requires a separate unexpired per-video grant covering the user's territory and an exact media-host allowlist.
+No production source URL is configured by this implementation. Do not add a source URL or change a provider to `METADATA_ONLY` / `PLAYBACK_APPROVED` until the relevant rights evidence is reviewed and approved. Playback additionally requires a separate unexpired per-video grant covering the user's territory, explicitly permitting `owner_hosted_stream`, and an exact media-host allowlist. The provider must separately be marked `PLAYBACK_APPROVED`.
 
 ## HLS device QA
 
