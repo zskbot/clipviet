@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import metadataWorker from "../workers/catalog-metadata-preview/index.js";
 
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
 
@@ -28,6 +29,33 @@ test("source player starts without a media source and waits for a selected video
   assert.match(player, /Chưa có nội dung/);
   assert.doesNotMatch(playerHtml, /cdn\.jsdelivr\.net\/npm\/hls\.js/);
   assert.ok(player.indexOf('if (!isPlaybackAuthorized(data))') < player.indexOf('renderLines();'));
+});
+
+test("metadata API returns typed empty category and video lists without any upstream fetch", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => { throw new Error("upstream must not be contacted when no provider is approved"); };
+  try {
+    const categories = await metadataWorker.fetch(new Request("https://worker.example/api/catalog/categories"), {});
+    const categoriesBody = await categories.json();
+    assert.equal(categories.status, 200);
+    assert.equal(categoriesBody.success, true);
+    assert.deepEqual(categoriesBody.data, []);
+    assert.deepEqual(categoriesBody.categories, []);
+    assert.equal(categoriesBody.count, 0);
+    assert.equal(categoriesBody.playbackEnabled, false);
+
+    const videos = await metadataWorker.fetch(new Request("https://worker.example/api/catalog/videos?page=1"), {});
+    const videosBody = await videos.json();
+    assert.equal(videos.status, 200);
+    assert.equal(videosBody.success, true);
+    assert.deepEqual(videosBody.items, []);
+    assert.equal(videosBody.total, 0);
+    assert.equal(videosBody.page, 1);
+    assert.equal(videosBody.pageCount, 0);
+    assert.equal(videosBody.playbackEnabled, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 });
 
 test("metadata preview returns a typed empty catalog before upstream fetch when no provider is approved", async () => {
