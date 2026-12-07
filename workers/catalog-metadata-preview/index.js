@@ -7,7 +7,6 @@ const PROVIDERS = [
 ];
 const EXCLUDED_AGE_LABEL = /(?:học[\s_-]*sinh|nữ[\s_-]*sinh|nam[\s_-]*sinh|thiếu[\s_-]*niên|vị[\s_-]*thành[\s_-]*niên|under[\s_-]*age|minor|loli|shota|school[\s_-]*(?:girl|boy|student)|teen[\s_-]*(?:girl|boy))/i;
 const HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=30", "x-content-type-options": "nosniff" };
-const PAGE_SIZE = 30;
 const RIGHTS_USES = new Set(["metadata_only", "official_embed", "owner_hosted_stream", "redistribute"]);
 const PLAYBACK_MODES = new Set(["metadata_only", "official_embed", "owner_hosted_stream"]);
 function parseRegistry(raw) {
@@ -125,17 +124,61 @@ function mapMetadata(p, row, rightsRegistry = {}) {
 }
 async function fetchAppleCms(p, params) {
   const u = new URL(p.base);
-  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null && String(v) !== "") u.searchParams.set(k, String(v));
+  for (const [k, v] of Object.entries(params)) {
+    if (v !== undefined && v !== null && String(v) !== "") u.searchParams.set(k, String(v));
+  }
   const key = new Request(u.toString(), { method: "GET" });
   const categoryRequest = params.ac === "list";
   const cached = categoryRequest ? await caches.default.match(key) : null;
   if (cached) return cached.json();
-  const response = await fetch(u.toString(), { headers: { accept: "application/json", "user-agent": "ClipVietMetadataPreview/2.0" }, redirect: "manual", signal: AbortSignal.timeout(12000) });
-  if (response.status >= 300 && response.status < 400) throw new Error("Provider redirect rejected");
-  if (!response.ok) throw new Error("Provider HTTP " + response.status);
-  const payload = await response.json();
-  if (!payload || Number(payload.code) !== 1 || (!Array.isArray(payload.list) && !Array.isArray(payload.class))) throw new Error("Invalid AppleCMS response");
-  if (categoryRequest) await caches.default.put(key, new Response(JSON.stringify(payload), { headers: { "content-type": "application/json", "cache-control": "public, max-age=30" } }));
+
+  let payload;
+  let lastError;
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    try {
+      const response = await fetch(u.toString(), {
+        headers: { accept: "application/json", "user-agent": "ClipVietMetadataPreview/2.1" },
+        redirect: "manual",
+        signal: AbortSignal.timeout(15000)
+      });
+      if (response.status >= 300 && response.status < 400) {
+        throw Object.assign(new Error("Provider redirect rejected"), { code: "PROVIDER_REDIRECT_REJECTED" });
+      }
+      if (!response.ok) {
+        const error = Object.assign(new Error("Provider HTTP " + response.status), {
+          status: response.status,
+          code: "PROVIDER_HTTP_ERROR"
+        });
+        if (attempt === 0 && (response.status === 429 || response.status >= 500)) {
+          await new Promise(resolve => setTimeout(resolve, 500));
+          continue;
+        }
+        throw error;
+      }
+      try { payload = await response.json(); }
+      catch { throw Object.assign(new Error("Invalid AppleCMS JSON response"), { code: "PROVIDER_INVALID_JSON" }); }
+      if (!payload || Number(payload.code) !== 1 ||
+          (!Array.isArray(payload.list) && !Array.isArray(payload.class))) {
+        throw Object.assign(new Error("Invalid AppleCMS response"), { code: "PROVIDER_INVALID_PAYLOAD" });
+      }
+      lastError = null;
+      break;
+    } catch (error) {
+      lastError = error;
+      const retryable = error?.name === "AbortError" || error?.name === "TimeoutError" || error instanceof TypeError;
+      if (attempt === 0 && retryable) {
+        await new Promise(resolve => setTimeout(resolve, 500));
+        continue;
+      }
+      throw error;
+    }
+  }
+  if (lastError) throw lastError;
+  if (categoryRequest) {
+    await caches.default.put(key, new Response(JSON.stringify(payload), {
+      headers: { "content-type": "application/json", "cache-control": "public, max-age=30" }
+    }));
+  }
   return payload;
 }
 async function categories(id, env) {
@@ -143,12 +186,12 @@ async function categories(id, env) {
   const payload = await fetchAppleCms(p, { ac: "list" });
   const all = (payload.class || []).filter(x => !EXCLUDED_AGE_LABEL.test(String(x.type_name || ""))).map(x => ({ id: Number(x.type_id) || 0, parentId: Number(x.type_pid) || 0, name: String(x.type_name || "") })).filter(x => x.id && x.name);
   const parentIds = new Set(all.map(x => x.parentId).filter(Boolean));
-  return all.filter(x => !parentIds.has(x.id));
+  return all.filter(x => x.parentId !== 0 && !parentIds.has(x.id));
 }
 async function videos(id, url, env) {
   const p = getProvider(id, env);
   const page = Math.max(1, Math.min(1000000, Number.parseInt(url.searchParams.get("page") || "1", 10) || 1));
-  const params = { ac: "detail", pg: page, limit: PAGE_SIZE };
+  const params = { ac: "detail", pg: page };
   const categoryId = url.searchParams.get("categoryId");
   const keyword = url.searchParams.get("keyword") || url.searchParams.get("wd");
   if (categoryId) params.t = String(categoryId).slice(0, 20);
@@ -156,7 +199,7 @@ async function videos(id, url, env) {
   const payload = await fetchAppleCms(p, params);
   const rightsRegistry = parseRegistry(env.VIDEO_VIDEO_RIGHTS_JSON);
   const items = (payload.list || []).map(row => mapMetadata(p, row, rightsRegistry)).filter(Boolean);
-  return { provider: activeProviderStatus(p), items, page: Number(payload.page) || page, pageCount: Number(payload.pagecount) || 0, total: Number(payload.total) || 0, limit: Number(payload.limit) || PAGE_SIZE, playbackEnabled: false, catalogMode: p.rights.playbackMode === "metadata_only" ? "metadata-only" : "rights-scoped" };
+  return { provider: activeProviderStatus(p), items, page: Number(payload.page) || page, pageCount: Number(payload.pagecount) || 0, total: Number(payload.total) || 0, limit: Number(payload.limit) || (Array.isArray(payload.list) ? payload.list.length : 0), playbackEnabled: false, catalogMode: p.rights.playbackMode === "metadata_only" ? "metadata-only" : "rights-scoped" };
 }
 function parseAuthorizedPlayback(row, provider, videoId, env) {
   const approval = videoRecord(env, provider.id, videoId);
