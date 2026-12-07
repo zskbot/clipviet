@@ -101,14 +101,16 @@ try {
     const video = document.querySelector("#video");
     return video && (video.getAttribute("src") || video.currentSrc);
   });
-  await fixturePage.waitForTimeout(1500);
   await fixturePage.waitForFunction(() => document.querySelector("#title")?.textContent === "Synthetic HLS fixture");
-  assert.ok(fixtureRequests.some(url => url.endsWith("/authorized-sample.m3u8")), "Safari engine must request the approved HLS manifest");
-  assert.ok(fixtureRequests.some(url => url.endsWith("/segment-000.ts")), "Safari engine must request the approved local HLS segment");
-  const fixtureState = await fixturePage.locator("#video").evaluate(video => ({ paused: video.paused, currentSrc: video.currentSrc }));
-  assert.equal(fixtureState.paused, true, "loading an approved fixture must not autoplay");
-  assert.ok(fixtureState.currentSrc.includes("/__fixtures__/hls/authorized-sample.m3u8") || fixtureRequests.some(url => url.endsWith("/authorized-sample.m3u8")));
-  console.log("PASS WebKit iPhone viewport: approved local HLS manifest and segment load; playback remains user-initiated");
+  const beforePlay = await fixturePage.locator("#video").evaluate(video => ({ paused: video.paused, currentSrc: video.currentSrc }));
+  assert.equal(beforePlay.paused, true, "an approved source must not autoplay before the user presses Play");
+  assert.ok(beforePlay.currentSrc.includes("/__fixtures__/hls/authorized-sample.m3u8") || beforePlay.currentSrc.startsWith("blob:"));
+  await fixturePage.locator("#play-now").waitFor({ state: "visible" });
+  await fixturePage.locator("#play-now").click();
+  await fixturePage.waitForTimeout(1500);
+  assert.ok(fixtureRequests.some(url => url.endsWith("/authorized-sample.m3u8")), "Safari engine must request the approved HLS manifest after a user Play action");
+  assert.ok(fixtureRequests.some(url => url.endsWith("/segment-000.ts")), "Safari engine must request the approved local HLS segment after a user Play action");
+  console.log("PASS WebKit iPhone viewport: approved local HLS manifest and segment load only after user Play");
   await fixturePage.close();
 } finally {
   await browser.close();
