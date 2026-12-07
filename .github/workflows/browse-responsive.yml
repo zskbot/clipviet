@@ -7,8 +7,14 @@ on:
     branches: [main]
     paths:
       - "site/browse/**"
+      - "site/index.html"
+      - "site/app.js"
+      - "site/player-controls.js"
+      - "site/watch/**"
       - "site/styles.css"
+      - "workers/catalog-metadata-preview/**"
       - "tests/browser/**"
+      - "tests/empty-catalog-preview.test.mjs"
       - ".github/workflows/browse-responsive.yml"
 
 permissions:
@@ -30,7 +36,7 @@ jobs:
       - name: Install temporary Playwright test runner
         run: npm install --no-save --package-lock=false --no-audit --no-fund playwright@1.56.1
       - name: Install Chromium
-        run: npx playwright install --with-deps chromium
+        run: npx playwright install --with-deps chromium webkit
       - name: Serve static Preview files
         run: |
           python3 -m http.server 4173 --directory site > /tmp/clipviet-preview-server.log 2>&1 &
@@ -45,6 +51,10 @@ jobs:
         env:
           BASE_URL: http://127.0.0.1:4173
         run: node tests/browser/browse-responsive.mjs
+      - name: Run WebKit iPhone empty-player and empty-catalog checks
+        env:
+          BASE_URL: http://127.0.0.1:4173
+        run: node tests/browser/empty-player-safari.mjs
       - name: Upload viewport screenshots
         if: always()
         uses: actions/upload-artifact@v4
