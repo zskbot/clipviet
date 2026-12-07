@@ -81,6 +81,7 @@ async function check(source, operation, params, validate, keepPayload = false) {
     const valid = validate(payload);
     return {
       operation,
+      ...(keepPayload ? { _payload: payload } : {}),
       ok: valid.ok,
       httpAndJson: "ok",
       elapsedMs: Date.now() - started,
@@ -125,9 +126,9 @@ async function probeSource(source) {
   results.push(listing);
   await delay(250);
 
-  const leaf = Array.isArray(categories.class) ? categories.class.find(row =>
-    Number(row?.type_pid) !== 0 && row?.type_id != null
-  ) : null;
+  const classRows = Array.isArray(categories._payload?.class) ? categories._payload.class : [];
+  const parentIds = new Set(classRows.map(row => Number(row?.type_pid) || 0).filter(Boolean));
+  const leaf = classRows.find(row => Number(row?.type_pid) !== 0 && !parentIds.has(Number(row?.type_id)) && row?.type_id != null) || null;
   if (leaf) {
     results.push(await check(source, "category_filter", {
       ac: "detail", t: leaf.type_id, pg: 1
@@ -163,6 +164,7 @@ async function probeSource(source) {
     results.push({ operation: "item_detail", ok: false, skipped: true, error: "NO_CATALOG_ITEM_ID" });
   }
 
+  delete categories._payload;
   return {
     sourceId: source.id,
     baseHost: new URL(source.base).hostname,
