@@ -92,6 +92,7 @@ const syntaxFiles = [
   "lib/maccms-provider.mjs",
   "workers/catalog-api/applecms.js",
   "workers/catalog-metadata-preview/index.js",
+  "scripts/probe-applecms-sources.mjs",
   "site/watch/source-player.js",
   "site/diagnostics/hls-fixture.js"
 ];
