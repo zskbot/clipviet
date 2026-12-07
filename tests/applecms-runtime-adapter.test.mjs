@@ -4,7 +4,7 @@ import { parsePlayUrls, listProviders } from "../workers/catalog-api/applecms.js
 
 test("catalog Worker uses shared parser and keeps route/episode groups intact", () => {
   const lines = parsePlayUrls(
-    "HD$alternate$https://media.example.test/a.m3u8#Tập 2$https://media.example.test/b.m3u8$$Backup$https://backup.example.test/a.m3u8",
+    "HD$alternate$https://media.example.test/a.m3u8#Tập 2$https://media.example.test/b.m3u8$$$Backup$https://backup.example.test/a.m3u8",
     "main$$$backup"
   );
   assert.equal(lines.length, 2);
