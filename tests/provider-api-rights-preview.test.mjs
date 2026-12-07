@@ -69,7 +69,8 @@ test("metadata worker refuses provider requests before network access without pr
     const response = await metadataWorker.fetch(h.request("/api/catalog/videos?sourceId=souavzy"), { APPLECMS_SOUAVZY_URL: apiUrl });
     const body = await response.json();
     assert.equal(response.status, 403);
-    assert.equal(body.code, "PROVIDER_RIGHTS_PENDING");
+    assert.equal(body.error, "All eligible providers failed");
+    assert.equal(body.providerId, "souavzy");
     assert.equal(h.calls(), 0);
   } finally { h.restore(); }
 });
