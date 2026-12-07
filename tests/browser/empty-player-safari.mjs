@@ -47,6 +47,64 @@ try {
   assert.match(await page.locator("#empty-state").textContent(), /Chưa có video|Không tìm thấy video/);
   assert.equal(await page.locator("#home-category-grid").isVisible(), false);
   console.log("PASS WebKit iPhone viewport: homepage search and empty catalog state render without unverified categories");
+
+  const fixturePage = await browser.newPage({
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 3,
+    userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1"
+  });
+  const fixtureRequests = [];
+  fixturePage.on("request", request => {
+    if (request.url().includes("/__fixtures__/hls/")) fixtureRequests.push(request.url());
+  });
+  const manifest = await readFile(new URL("../fixtures/hls/authorized-sample.m3u8", import.meta.url), "utf8");
+  const segment = await readFile(new URL("../fixtures/hls/segment-000.ts", import.meta.url));
+  await fixturePage.route(/clipviet-playback-api-preview/, route => route.fulfill({
+    status: 200, contentType: "application/json",
+    body: JSON.stringify({
+      success: true,
+      data: {
+        title: "Synthetic HLS fixture",
+        sourceName: "Local authorized test fixture",
+        rightsVerified: true,
+        rightsStatus: "APPROVED",
+        rightsExpiresAt: new Date(Date.now() + 60 * 60 * 1000).toISOString(),
+        playbackEnabled: true,
+        playbackRightsApproved: true,
+        lines: [{
+          name: "Fixture",
+          episodes: [{
+            name: "Synthetic one-second sample",
+            type: "hls",
+            url: baseURL + "/__fixtures__/hls/authorized-sample.m3u8"
+          }]
+        }]
+      }
+    })
+  }));
+  await fixturePage.route("**/__fixtures__/hls/authorized-sample.m3u8", route => route.fulfill({
+    status: 200,
+    contentType: "application/vnd.apple.mpegurl",
+    body: manifest
+  }));
+  await fixturePage.route("**/__fixtures__/hls/segment-000.ts", route => route.fulfill({
+    status: 200,
+    contentType: "video/mp2t",
+    body: segment
+  }));
+  await fixturePage.goto(`${baseURL}/watch/source.html?sourceId=fixture&vodId=authorized-001`, { waitUntil: "networkidle" });
+  await fixturePage.waitForFunction(() => {
+    const video = document.querySelector("#video");
+    return video && video.currentSrc.includes("/__fixtures__/hls/authorized-sample.m3u8");
+  });
+  await fixturePage.waitForFunction(() => document.querySelector("#title")?.textContent === "Synthetic HLS fixture");
+  assert.ok(fixtureRequests.some(url => url.endsWith("/authorized-sample.m3u8")), "Safari engine must request the approved HLS manifest");
+  assert.ok(fixtureRequests.some(url => url.endsWith("/segment-000.ts")), "Safari engine must request the approved local HLS segment");
+  const fixtureState = await fixturePage.locator("#video").evaluate(video => ({ paused: video.paused, currentSrc: video.currentSrc }));
+  assert.equal(fixtureState.paused, true, "loading an approved fixture must not autoplay");
+  assert.ok(fixtureState.currentSrc.includes("/__fixtures__/hls/authorized-sample.m3u8"));
+  console.log("PASS WebKit iPhone viewport: approved local HLS manifest and segment load; playback remains user-initiated");
+  await fixturePage.close();
 } finally {
   await browser.close();
 }
