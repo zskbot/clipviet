@@ -171,8 +171,8 @@ function parseAuthorizedPlayback(row, provider, videoId, env) {
     if (!allowed(embed, provider.rights.embedHosts)) throw Object.assign(new Error("Official embed host is not approved"), { status: 403, code: "OFFICIAL_EMBED_NOT_AVAILABLE" });
     return { providerId: provider.id, videoId, playbackMode: mode, sources: [{ name: "Official embed", url: new URL(embed).href }] };
   }
-  const lines = String(row.vod_play_url || "").split("$$");
-  const names = String(row.vod_play_from || "").split("$$");
+  const lines = String(row.vod_play_url || "").split("$$$");
+  const names = String(row.vod_play_from || "").split("$$$");
   const sources = lines.map((line, index) => ({
     name: String(names[index] || "Playback " + (index + 1)),
     episodes: line.split("#").map((entry, episodeIndex) => {

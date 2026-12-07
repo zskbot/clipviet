@@ -35,8 +35,8 @@ const fixture = {
   ],
   list: [{
     vod_id: 42, vod_name: "Authorized Fixture", type_id: 2, type_name: "Category",
-    vod_pic: "https://images.example/poster.jpg", vod_play_from: "Line A$$Line B",
-    vod_play_url: "Episode 1$https://media.example/fixture$token.m3u8$$Episode 1$https://backup.example/backup.m3u8",
+    vod_pic: "https://images.example/poster.jpg", vod_play_from: "Line A$$$Line B",
+    vod_play_url: "Episode 1$https://media.example/fixture$token.m3u8$$$Episode 1$https://backup.example/backup.m3u8",
     vod_embed: "https://player.example/embed/42"
   }]
 };
