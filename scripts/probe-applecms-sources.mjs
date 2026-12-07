@@ -104,9 +104,11 @@ async function probeSource(source) {
   const categories = await check(source, "categories", { ac: "list" }, payload => ({
     ok: Array.isArray(payload.class),
     details: {
-      leafCategoryCount: Array.isArray(payload.class)
-        ? payload.class.filter(row => Number(row?.type_pid) !== 0 && row?.type_name).length
-        : 0
+      leafCategoryCount: (() => {
+        const rows = Array.isArray(payload.class) ? payload.class : [];
+        const parentIds = new Set(rows.map(row => Number(row?.type_pid) || 0).filter(Boolean));
+        return rows.filter(row => Number(row?.type_pid) !== 0 && !parentIds.has(Number(row?.type_id)) && row?.type_name).length;
+      })()
     },
     error: "MISSING_CLASS_ARRAY"
   }), true);
