@@ -295,7 +295,20 @@ video.addEventListener("ended", () => {
 });
 
 (async () => {
-  if (!sourceId || !vodId) { say("Thiếu sourceId hoặc vodId."); return; }
+  video.pause();
+  video.removeAttribute("src");
+  video.preload = "none";
+  video.load();
+  if (!sourceId || !vodId) {
+    title.textContent = "Chưa có nội dung";
+    say("Chưa có video được chọn. Trình phát đang chờ nội dung có quyền phân phối đã xác minh.");
+    $("line").hidden = true;
+    $("switch").hidden = true;
+    $("episodes").replaceChildren();
+    $("diagnostics").disabled = true;
+    $("external").hidden = true;
+    return;
+  }
   try {
     const apiBase = "https://clipviet-playback-api-preview.huynhthuongg2505-f9b.workers.dev";
     const response = await fetch(apiBase + "/api/playback/providers/" + encodeURIComponent(sourceId) + "/videos/" + encodeURIComponent(vodId), {
@@ -303,10 +316,10 @@ video.addEventListener("ended", () => {
       headers: { Accept: "application/json" }
     });
     const payload = await response.json();
-    if (!response.ok) throw new Error(payload.error || ("Catalog API HTTP " + response.status));
+    if (!response.ok) throw new Error(payload.error || payload.code || ("Playback API HTTP " + response.status));
     data = payload.data || null;
     if (!data) throw new Error("Video không còn tồn tại trên nguồn AppleCMS.");
-    if (!isPlaybackAuthorized(data)) throw new Error("Nguồn hiện chỉ cung cấp metadata hoặc chưa có hồ sơ quyền phát còn hiệu lực. ClipViet đã khóa phát.");
+    if (!isPlaybackAuthorized(data)) { data = null; throw new Error("Nguồn hiện chỉ cung cấp metadata hoặc chưa có hồ sơ quyền phát còn hiệu lực. ClipViet đã khóa phát."); }
     data.lines = (Array.isArray(data.lines) ? data.lines : []).map((line) => ({
       ...line,
       name: line.name || line.lineName || "Nguồn phát",
