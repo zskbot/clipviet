@@ -87,6 +87,23 @@ try {
   if (error?.code !== "ENOENT") throw error;
 }
 
+const syntaxFiles = [
+  "lib/applecms-core.mjs",
+  "lib/maccms-provider.mjs",
+  "workers/catalog-api/applecms.js",
+  "workers/catalog-metadata-preview/index.js",
+  "site/watch/source-player.js",
+  "site/diagnostics/hls-fixture.js"
+];
+for (const path of syntaxFiles) {
+  const syntax = spawnSync(process.execPath, ["--check", path], { encoding: "utf8", timeout: 10000 });
+  if (syntax.stdout) process.stdout.write(syntax.stdout);
+  if (syntax.stderr) process.stderr.write(syntax.stderr);
+  if (syntax.error || syntax.status !== 0) {
+    throw new Error("Preview syntax check failed for " + path);
+  }
+}
+
 console.log(JSON.stringify({
   mode: "separate-metadata-and-rights-gated-playback-workers",
   catalogApiBase: CATALOG_API_BASE,
