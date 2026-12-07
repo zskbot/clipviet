@@ -151,3 +151,18 @@ test("approved playback only returns HTTPS media URLs on the per-video host allo
   assert.equal(lines[0].episodes.length, 1);
   assert.equal(lines[0].episodes[0].url, "https://media.example.test/allowed.m3u8");
 });
+
+test("upstream retries once with the required adapter User-Agent", async () => {
+  let calls = 0;
+  let userAgent = "";
+  const provider = createAppleCmsProvider(approvedConfig("retry-fixture"), async (_url, options) => {
+    calls++;
+    userAgent = options.headers["User-Agent"];
+    if (calls === 1) return response({}, 503);
+    return response({ code: 1, page: 1, pagecount: 0, total: 0, limit: 10, list: [] });
+  });
+  const result = await provider.list();
+  assert.equal(calls, 2);
+  assert.equal(userAgent, "ClipViet-AppleCMS-Adapter/1.0");
+  assert.equal(result.page, 1);
+});
