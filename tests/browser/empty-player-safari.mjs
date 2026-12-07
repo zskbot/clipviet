@@ -107,10 +107,22 @@ try {
   assert.ok((beforePlay.src || beforePlay.currentSrc).includes("/__fixtures__/hls/authorized-sample.m3u8") || (beforePlay.src || beforePlay.currentSrc).startsWith("blob:"));
   await fixturePage.locator("#play-now").waitFor({ state: "visible" });
   await fixturePage.locator("#play-now").click();
-  await fixturePage.waitForTimeout(1500);
+  await fixturePage.waitForFunction(() => {
+    const video = document.querySelector("#video");
+    return video && video.readyState >= 2 && video.videoWidth > 0;
+  }, undefined, { timeout: 12000 });
+  const decodedFrame = await fixturePage.locator("#video").evaluate(video => ({
+    readyState: video.readyState,
+    videoWidth: video.videoWidth,
+    videoHeight: video.videoHeight,
+    paused: video.paused
+  }));
+  assert.ok(decodedFrame.readyState >= 2, "the fixture must reach HAVE_CURRENT_DATA");
+  assert.ok(decodedFrame.videoWidth > 0 && decodedFrame.videoHeight > 0, "the browser must decode a real video frame");
+  assert.equal(decodedFrame.paused, false, "the fixture must start only after the explicit user Play action");
   assert.ok(fixtureRequests.some(url => url.endsWith("/authorized-sample.m3u8")), "Safari engine must request the approved HLS manifest after a user Play action");
   assert.ok(fixtureRequests.some(url => url.endsWith("/segment-000.ts")), "Safari engine must request the approved local HLS segment after a user Play action");
-  console.log("PASS WebKit iPhone viewport: approved local HLS manifest and segment load only after user Play");
+  console.log("PASS WebKit iPhone viewport: approved local HLS fixture decodes a frame after user Play");
   await fixturePage.close();
 } finally {
   await browser.close();
