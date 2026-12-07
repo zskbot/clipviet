@@ -26,7 +26,7 @@ test("source player starts without a media source and waits for a selected video
   assert.match(player, /video\.removeAttribute\("src"\)/);
   assert.match(player, /if \(!sourceId \|\| !vodId\)/);
   assert.match(player, /Chưa có nội dung/);
-  assert.doesNotMatch(playerHtml, /cdn\\.jsdelivr\\.net\\/npm\\/hls\\.js/);
+  assert.doesNotMatch(playerHtml, /cdn\.jsdelivr\.net\/npm\/hls\.js/);
   assert.ok(player.indexOf('if (!isPlaybackAuthorized(data))') < player.indexOf('renderLines();'));
 });
 
@@ -43,7 +43,7 @@ test("the HLS fixture is a local manifest and does not point at third-party medi
   const manifest = await read("../tests/fixtures/hls/authorized-sample.m3u8");
   assert.match(manifest, /#EXTM3U/);
   assert.match(manifest, /#EXT-X-ENDLIST/);
-  assert.match(manifest, /segment-000\\.ts/);
+  assert.match(manifest, /segment-000\.ts/);
   assert.doesNotMatch(manifest, /https?:\/\//i);
   const segment = await readFile(new URL("../tests/fixtures/hls/segment-000.ts", import.meta.url));
   assert.ok(segment.byteLength > 500, "synthetic HLS segment must be present");
