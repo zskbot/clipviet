@@ -1,3 +1,4 @@
+import { parseAppleCmsPlayLines, filterAppleCmsLeafCategories } from "../../lib/applecms-core.mjs";
 const PROVIDERS = [
   { id: "souavzy", name: "Souavzy · Main", role: "primary", envKey: "APPLECMS_SOUAVZY_URL", host: "api.souavzy.vip" },
   { id: "apiyutu", name: "ApiYutu · Backup 1", role: "backup", envKey: "APPLECMS_APIYUTU_URL", host: "apiyutu.com" },
@@ -136,9 +137,7 @@ async function fetchAppleCms(p, params) {
 async function categories(id, env) {
   const p = getProvider(id, env);
   const payload = await fetchAppleCms(p, { ac: "list" });
-  const all = (payload.class || []).filter(x => !EXCLUDED_AGE_LABEL.test(String(x.type_name || ""))).map(x => ({ id: Number(x.type_id) || 0, parentId: Number(x.type_pid) || 0, name: String(x.type_name || "") })).filter(x => x.id && x.name);
-  const parentIds = new Set(all.map(x => x.parentId).filter(Boolean));
-  return all.filter(x => !parentIds.has(x.id));
+  return filterAppleCmsLeafCategories(payload.class);
 }
 async function videos(id, url, env) {
   const p = getProvider(id, env);
@@ -172,17 +171,10 @@ function parseAuthorizedPlayback(row, provider, videoId, env) {
     if (!allowed(embed, provider.rights.embedHosts)) throw Object.assign(new Error("Official embed host is not approved"), { status: 403, code: "OFFICIAL_EMBED_NOT_AVAILABLE" });
     return { providerId: provider.id, videoId, playbackMode: mode, sources: [{ name: "Official embed", url: new URL(embed).href }] };
   }
-  const lines = String(row.vod_play_url || "").split("$$");
-  const names = String(row.vod_play_from || "").split("$$");
-  const sources = lines.map((line, index) => ({
-    name: String(names[index] || "Playback " + (index + 1)),
-    episodes: line.split("#").map((entry, episodeIndex) => {
-      const cut = entry.lastIndexOf("$");
-      if (cut < 1) return null;
-      const url = entry.slice(cut + 1).trim();
-      if (!allowed(url, provider.rights.mediaHosts)) return null;
-      return { name: entry.slice(0, cut).trim() || "Episode " + (episodeIndex + 1), url: new URL(url).href };
-    }).filter(Boolean)
+  const sources = parseAppleCmsPlayLines(row.vod_play_url, row.vod_play_from).map(line => ({
+    name: line.lineName,
+    episodes: line.episodes.filter(episode => allowed(episode.url, provider.rights.mediaHosts))
+      .map(episode => ({ name: episode.name, url: episode.url }))
   })).filter(line => line.episodes.length);
   if (!sources.length) throw Object.assign(new Error("No source URL matches the approved media host list"), { status: 403, code: "MEDIA_HOST_NOT_APPROVED" });
   return { providerId: provider.id, videoId, playbackMode: mode, delivery: "direct-browser", sources };
