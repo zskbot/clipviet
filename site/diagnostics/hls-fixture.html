@@ -59,8 +59,11 @@
     cleanup();
     report("Đang tải manifest fixture…");
     const nativeHls = video.canPlayType("application/vnd.apple.mpegurl");
-    if (nativeHls) {
-      report("Engine: native HLS (Safari/WebKit). Đang tải manifest…");
+    const userAgent = navigator.userAgent;
+    const appleMobile = /iPhone|iPad|iPod/i.test(userAgent) ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    if (appleMobile && nativeHls) {
+      report("Engine: native HLS (iOS WebKit). Đang tải manifest…");
       video.src = SAMPLE;
       video.load();
     } else if (window.Hls && Hls.isSupported()) {
@@ -72,6 +75,10 @@
       });
       hls.loadSource(SAMPLE);
       hls.attachMedia(video);
+    } else if (nativeHls) {
+      report("Engine: native HLS fallback. Đang tải manifest…");
+      video.src = SAMPLE;
+      video.load();
     } else {
       report("Thiết bị không hỗ trợ HLS native hoặc Media Source Extensions.");
       return;
