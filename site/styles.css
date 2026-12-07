@@ -724,3 +724,6 @@ body.menu-open{overflow:hidden;touch-action:none}
 /* Keep a compact, reachable Play control above the video until playback starts. */
 .live-featured-poster .live-featured-play{inset:auto!important;left:50%!important;top:50%!important;right:auto!important;bottom:auto!important;transform:translate(-50%,-50%);width:68px!important;height:68px!important;min-width:68px;display:grid;place-items:center;padding:0;border:1px solid #ffffffb0;background:#08090ddd;color:#fff;font-size:27px;line-height:1;z-index:4;cursor:pointer;touch-action:manipulation}
 .live-featured-poster .live-featured-play:focus-visible{outline:3px solid #fff;outline-offset:4px}
+
+/* Keep gated, API-backed discovery sections hidden until approved metadata exists. */
+.home-category-grid[hidden],#home-categories-empty[hidden]{display:none!important}
