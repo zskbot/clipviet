@@ -128,3 +128,26 @@ test("playback remains blocked without separate provider and per-video rights", 
   await assert.rejects(provider.getPlayback("7", { approved: false }), /Playback is blocked/);
   assert.equal(calls, 0);
 });
+
+test("approved playback only returns HTTPS media URLs on the per-video host allowlist", async () => {
+  const config = approvedConfig("licensed-fixture");
+  config.rights = { status: "PLAYBACK_APPROVED", metadataApproved: true, playbackApproved: true };
+  const provider = createAppleCmsProvider(config, async () => response({
+    code: 1,
+    list: [video(9, {
+      vod_play_from: "Primary",
+      vod_play_url: "Allowed$https://media.example.test/allowed.m3u8#Blocked$https://other.example.test/blocked.m3u8#Insecure$http://media.example.test/insecure.m3u8",
+    })],
+  }));
+  const lines = await provider.getPlayback("9", {
+    approved: true,
+    playbackMode: "owner_hosted_stream",
+    permittedUses: ["metadata_only", "owner_hosted_stream"],
+    expiresAt: "2099-01-01T00:00:00.000Z",
+    territories: ["VN"],
+    mediaHosts: ["media.example.test"],
+  });
+  assert.equal(lines.length, 1);
+  assert.equal(lines[0].episodes.length, 1);
+  assert.equal(lines[0].episodes[0].url, "https://media.example.test/allowed.m3u8");
+});
