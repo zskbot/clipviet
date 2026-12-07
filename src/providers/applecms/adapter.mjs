@@ -47,7 +47,6 @@ export function parsePlayUrls(raw, playFrom = "") {
     lineName: names[lineIndex] || "Line " + (lineIndex + 1),
     episodes: line.split("#").filter(Boolean).map((segment, episodeIndex) => {
       const urlStart = segment.search(/https?:\/\//i);
-      // Split at the last delimiter before the URL. Preserve '$' in the URL.
       const separator = urlStart >= 0 ? segment.lastIndexOf("$", urlStart) : segment.lastIndexOf("$");
       const name = separator >= 0 ? segment.slice(0, separator) : "";
       const url = separator >= 0 ? segment.slice(separator + 1) : segment;
@@ -91,19 +90,28 @@ export function createAppleCmsProvider(config, fetchImpl = fetch) {
     for (const [key, value] of Object.entries(params)) {
       if (value !== undefined && value !== null && value !== "") url.searchParams.set(key, String(value));
     }
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), config.timeoutMs || 15000);
-    try {
-      const response = await fetchImpl(url, { method: "GET", headers: { Accept: "application/json" }, signal: controller.signal });
-      if (!response.ok) throw new Error("HTTP " + response.status);
-      const payload = await response.json();
-      if (payload?.code !== 1) throw new Error("AppleCMS response code is not 1");
-      return payload;
-    } catch (error) {
-      throw new ProviderError(config.id, "Upstream request failed: " + (error?.message || "unknown error"), error);
-    } finally {
-      clearTimeout(timeout);
+    let lastError;
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), config.timeoutMs || 15000);
+      try {
+        const response = await fetchImpl(url, {
+          method: "GET",
+          headers: { Accept: "application/json", "User-Agent": "ClipViet-AppleCMS-Adapter/1.0" },
+          signal: controller.signal,
+        });
+        if (!response.ok) throw new Error("HTTP " + response.status);
+        const payload = await response.json();
+        if (payload?.code !== 1) throw new Error("AppleCMS response code is not 1");
+        return payload;
+      } catch (error) {
+        lastError = error;
+        if (attempt === 0) await new Promise((resolve) => setTimeout(resolve, 500));
+      } finally {
+        clearTimeout(timeout);
+      }
     }
+    throw new ProviderError(config.id, "Upstream request failed after one retry: " + (lastError?.message || "unknown error"), lastError);
   };
   return Object.freeze({
     id: config.id,
@@ -146,11 +154,11 @@ export function createAppleCmsProvider(config, fetchImpl = fetch) {
   });
 }
 export const APPLECMS_QUARANTINE = Object.freeze([
-  { id: "souavzy", label: "Candidate main", envKey: "APPLECMS_SOUAVZY_URL", quarantined: true, rights: { status: "PENDING_RIGHTS", metadataApproved: false, playbackApproved: false } },
-  { id: "apiyutu", label: "Candidate backup 1", envKey: "APPLECMS_APIYUTU_URL", quarantined: true, rights: { status: "PENDING_RIGHTS", metadataApproved: false, playbackApproved: false } },
-  { id: "lbapi9", label: "Candidate backup 2", envKey: "APPLECMS_LBAPI9_URL", quarantined: true, rights: { status: "PENDING_RIGHTS", metadataApproved: false, playbackApproved: false } },
-  { id: "slapibf", label: "Candidate backup 3", envKey: "APPLECMS_SLAPIBF_URL", quarantined: true, rights: { status: "PENDING_RIGHTS", metadataApproved: false, playbackApproved: false } },
-  { id: "jipinvip1", label: "Candidate backup 4", envKey: "APPLECMS_JIPINVIP1_URL", quarantined: true, rights: { status: "PENDING_RIGHTS", metadataApproved: false, playbackApproved: false } },
+  Object.freeze({ id: "souavzy", label: "Candidate main", envKey: "APPLECMS_SOUAVZY_URL", quarantined: true, rights: Object.freeze({ status: "PENDING_RIGHTS", metadataApproved: false, playbackApproved: false }) }),
+  Object.freeze({ id: "apiyutu", label: "Candidate backup 1", envKey: "APPLECMS_APIYUTU_URL", quarantined: true, rights: Object.freeze({ status: "PENDING_RIGHTS", metadataApproved: false, playbackApproved: false }) }),
+  Object.freeze({ id: "lbapi9", label: "Candidate backup 2", envKey: "APPLECMS_LBAPI9_URL", quarantined: true, rights: Object.freeze({ status: "PENDING_RIGHTS", metadataApproved: false, playbackApproved: false }) }),
+  Object.freeze({ id: "slapibf", label: "Candidate backup 3", envKey: "APPLECMS_SLAPIBF_URL", quarantined: true, rights: Object.freeze({ status: "PENDING_RIGHTS", metadataApproved: false, playbackApproved: false }) }),
+  Object.freeze({ id: "jipinvip1", label: "Candidate backup 4", envKey: "APPLECMS_JIPINVIP1_URL", quarantined: true, rights: Object.freeze({ status: "PENDING_RIGHTS", metadataApproved: false, playbackApproved: false }) }),
 ]);
 export function providerStatus(env = {}) {
   return APPLECMS_QUARANTINE.map(({ id, label, envKey, rights, quarantined }) => ({
