@@ -1,29 +1,40 @@
-name: CI (manual diagnostics)
+name: ClipViet staging CI
 
 on:
-  # Static Preview builds run directly on Cloudflare Pages.
-  # Backend tests, Next.js build and PHP lint run on the independent GitLab runner.
-  # Keep this workflow for optional GitHub-hosted diagnostics only.
+  pull_request:
+    branches: [main]
+    paths:
+      - "site/index.html"
+      - "site/app.js"
+      - "site/player-controls.js"
+      - "site/watch/**"
+      - "workers/catalog-metadata-preview/**"
+      - "tests/**"
+      - ".github/workflows/ci.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  static-site:
+  empty-catalog-and-rights:
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Validate static site
+      - name: Validate JavaScript syntax
         run: |
           set -eu
-          test -s site/index.html
-          test -s site/styles.css
-          test -s site/app.js
-          test -s site/watch/source.html
-          test -s site/watch/source-player.js
-          find site -type f \\( -name '*.js' -o -name '*.mjs' \\) -print0 |
-            while IFS= read -r -d '' file; do node --input-type=module --check < "$file"; done
+          for file in site/app.js site/player-controls.js site/watch/source-player.js workers/catalog-metadata-preview/index.js; do
+            node --input-type=module --check < "$file"
+          done
+      - name: Run empty-state, metadata contract and rights-gate tests
+        run: |
+          node --test \
+            tests/empty-catalog-preview.test.mjs \
+            tests/video-api-contract.test.mjs \
+            tests/video-search-contract.test.mjs \
+            tests/provider-rights-gate.test.mjs
