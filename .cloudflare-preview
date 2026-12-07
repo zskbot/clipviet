@@ -1,6 +1,10 @@
-ClipViet Cloudflare Pages Preview branch.
+ClipViet Cloudflare Pages Preview configuration.
 
-- Preview deployments only.
-- Production deployments are disabled in the Cloudflare Pages project.
+- Active Pages project: clipviet-live-preview.pages.dev (Cloudflare account used by the ClipViet Workers).
+- Preview branch: staging/authorized-video-platform-20261207.
+- Production branch: main; production deployments are disabled.
 - Custom domains and DNS are unchanged.
-- Build generates site/data/catalog.json from the configured AppleCMS providers.
+- Build command: node scripts/sync-pages-catalog.mjs.
+- Build runs contract tests and verifies metadata/playback API separation; it does not poll or import provider content.
+- AppleCMS endpoint URLs may exist as configuration, but provider and per-video rights registries are not bound to the Preview Workers. The deny-by-default rights gate therefore keeps every unlicensed source in PENDING_RIGHTS and prevents upstream requests or playback.
+- HLS fixture under tests/fixtures/hls is a local synthetic test asset only; it is not a public catalog item or real provider stream.
