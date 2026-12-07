@@ -53,6 +53,11 @@ function activeProviderStatus(provider) {
     operationalState: "ACTIVE"
   };
 }
+function approvedProviderIds(env, explicitId) {
+  if (explicitId) return [explicitId];
+  const registry = parseRegistry(env.VIDEO_PROVIDER_RIGHTS_JSON);
+  return PROVIDERS.filter(provider => Boolean(env[provider.envKey]) && providerRightsValid(registry[provider.id])).map(provider => provider.id);
+}
 function providerStatus(provider, env) {
   const configured = Boolean(env[provider.envKey]);
   const rights = parseRegistry(env.VIDEO_PROVIDER_RIGHTS_JSON)[provider.id];
@@ -234,20 +239,41 @@ async function handle(request, env) {
   if (path === "/health") return json({ ok: true, service: "clipviet-catalog-metadata-preview", mode: "rights-gated-preview", providerCount: PROVIDERS.length, configuredProviderCount: states.filter(item => item.configured).length, playbackEnabled: false, providers: states }, 200, cors);
   if (path === "/api/providers") return json({ data: states, count: PROVIDERS.length, playbackEnabled: false, rightsGate: { policy: "deny-by-default" } }, 200, cors);
   if (path === "/api/catalog/categories") {
-    const id = url.searchParams.get("sourceId") || "souavzy";
-    const data = await categories(id, env);
-    return json({ data, count: data.length, provider: PROVIDERS.find(p => p.id === id), playbackEnabled: false, catalogMode: "metadata-only" }, 200, cors);
+    const requested = url.searchParams.get("sourceId");
+    const ids = approvedProviderIds(env, requested);
+    if (!ids.length) return json({
+      success: true, data: [], categories: [], count: 0, provider: null,
+      playbackEnabled: false, catalogMode: "metadata-only", empty: true,
+      code: "NO_APPROVED_METADATA_SOURCE"
+    }, 200, cors);
+    let lastError;
+    for (const id of ids) {
+      try {
+        const data = await categories(id, env);
+        return json({ success: true, data, categories: data, count: data.length, provider: PROVIDERS.find(p => p.id === id), playbackEnabled: false, catalogMode: "metadata-only", empty: data.length === 0 }, 200, cors);
+      } catch (error) { lastError = error; if (requested) break; }
+    }
+    return json({ success: false, error: "No approved metadata provider is currently available", code: lastError?.code || "PROVIDER_UNAVAILABLE", data: [], categories: [], count: 0, playbackEnabled: false }, lastError?.status || 502, cors);
   }
   if (path === "/api/catalog/videos") {
     const requested = url.searchParams.get("sourceId");
-    const ids = requested ? [requested] : ["souavzy", "apiyutu", "lbapi9", "slapibf", "jipinvip1"];
+    const ids = approvedProviderIds(env, requested);
+    const page = Math.max(1, Math.min(1000000, Number.parseInt(url.searchParams.get("page") || "1", 10) || 1));
+    if (!ids.length) return json({
+      success: true, provider: null, items: [], page, pageCount: 0, total: 0,
+      limit: PAGE_SIZE, playbackEnabled: false, catalogMode: "metadata-only",
+      empty: true, code: "NO_APPROVED_METADATA_SOURCE",
+      providers: PROVIDERS.map(provider => providerStatus(provider, env))
+    }, 200, cors);
     let lastError;
     for (const id of ids) {
-      try { return json(await videos(id, url, env), 200, cors); }
-      catch (error) { lastError = error; }
+      try {
+        const result = await videos(id, url, env);
+        return json({ success: true, ...result, empty: result.items.length === 0, providers: PROVIDERS.map(provider => providerStatus(provider, env)) }, 200, cors);
+      } catch (error) { lastError = error; if (requested) break; }
     }
     const status = lastError?.status || 502;
-    return json({ success: false, error: status === 403 ? "No provider is approved for metadata access" : "AppleCMS providers are unavailable", code: lastError?.code || "PROVIDER_UNAVAILABLE", providers: PROVIDERS.map(provider => providerStatus(provider, env)), items: [], total: 0, page: 1, pageCount: 0, playbackEnabled: false }, status, cors);
+    return json({ success: false, error: status === 403 ? "No provider is approved for metadata access" : "AppleCMS providers are unavailable", code: lastError?.code || "PROVIDER_UNAVAILABLE", providers: PROVIDERS.map(provider => providerStatus(provider, env)), items: [], total: 0, page, pageCount: 0, limit: PAGE_SIZE, playbackEnabled: false }, status, cors);
   }
   const playbackParts = path.split("/");
   const playbackMatch = playbackParts.length === 7 && playbackParts[1] === "api" && playbackParts[2] === "providers" && playbackParts[4] === "videos" && playbackParts[6] === "playback" ? [null, playbackParts[3], playbackParts[5]] : null;
