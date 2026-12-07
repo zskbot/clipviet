@@ -1,0 +1,113 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#08090d">
+  <title>HLS device fixture — ClipViet Preview</title>
+  <link rel="stylesheet" href="../styles.css">
+  <style>
+    main{max-width:920px;margin:auto;padding:28px 16px 64px}
+    .fixture-player{aspect-ratio:16/9;background:#000;border:1px solid #343640;display:grid;place-items:center}
+    video{width:100%;height:100%;max-height:70vh;background:#000}
+    .fixture-status{min-height:54px;padding:14px;border:1px solid #343640;background:#10121a;color:#d4d4d8;font:12px/1.7 ui-monospace,monospace;white-space:pre-wrap}
+    .fixture-actions{display:flex;gap:10px;flex-wrap:wrap;margin:14px 0}
+    button{min-height:42px;padding:0 16px;background:#ef3340;color:white;border:1px solid #ef3340;border-radius:0;font-weight:800}
+    .note{color:#a1a1aa;font-size:12px;line-height:1.7}
+  </style>
+  <script src="https://cdn.jsdelivr.net/npm/hls.js@1"></script>
+</head>
+<body>
+<header class="topbar"><a class="brand" href="../"><span>Clip<span class="brand-accent">Viet</span><small>.live</small></span></a><nav><a href="../">Trang chủ</a><a href="../browse/">Khám phá</a></nav></header>
+<main>
+  <p class="eyebrow">DEVICE QA / HLS FIXTURE</p>
+  <h1>Kiểm thử HLS trên trình duyệt</h1>
+  <p class="note">Trang này chỉ dùng HLS sample công khai dành cho kiểm thử, không gọi AppleCMS provider và không dùng nội dung từ các nguồn đang quarantine. Trên iPhone, mở bằng Safari để xác minh native HLS thực tế.</p>
+  <div class="fixture-player"><video id="fixture-video" controls playsinline webkit-playsinline preload="metadata"></video></div>
+  <div class="fixture-actions"><button id="load-fixture" type="button">TẢI HLS FIXTURE</button><button id="play-fixture" type="button" disabled>PHÁT THỬ</button></div>
+  <pre id="fixture-status" class="fixture-status" role="status" aria-live="polite">Chưa tải fixture.</pre>
+  <h2>Tiêu chí đạt</h2>
+  <ul class="note">
+    <li>Manifest tải thành công, video có metadata và kích thước khung hình lớn hơn 0.</li>
+    <li>Sau khi nhấn Phát thử, sự kiện playing xuất hiện và currentTime tăng.</li>
+    <li>Safari iPhone dùng native HLS; Chromium dùng hls.js.</li>
+    <li>Không xuất hiện lỗi CORS, manifest hoặc segment trong Console.</li>
+  </ul>
+</main>
+<script>
+(() => {
+  const SAMPLE = "https://devstreaming-cdn.apple.com/videos/streaming/examples/img_bipbop_adv_example_ts/master.m3u8";
+  const video = document.querySelector("#fixture-video");
+  const status = document.querySelector("#fixture-status");
+  const loadButton = document.querySelector("#load-fixture");
+  const playButton = document.querySelector("#play-fixture");
+  let hls = null;
+  let timer = null;
+  let startTime = 0;
+  const report = (message) => { status.textContent = message; };
+  const cleanup = () => {
+    if (timer) clearTimeout(timer);
+    timer = null;
+    if (hls) hls.destroy();
+    hls = null;
+    video.pause();
+    video.removeAttribute("src");
+    video.load();
+    playButton.disabled = true;
+  };
+  loadButton.addEventListener("click", () => {
+    cleanup();
+    report("Đang tải manifest fixture…");
+    const nativeHls = video.canPlayType("application/vnd.apple.mpegurl");
+    const userAgent = navigator.userAgent;
+    const appleMobile = /iPhone|iPad|iPod/i.test(userAgent) ||
+      (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    if (appleMobile && nativeHls) {
+      report("Engine: native HLS (iOS WebKit). Đang tải manifest…");
+      video.src = SAMPLE;
+      video.load();
+    } else if (window.Hls && Hls.isSupported()) {
+      report("Engine: hls.js. Đang tải manifest…");
+      hls = new Hls({ enableWorker: true, lowLatencyMode: false, manifestLoadingTimeOut: 15000, fragLoadingTimeOut: 15000 });
+      hls.on(Hls.Events.MANIFEST_PARSED, () => report("Manifest đã parse. Đang chờ metadata và frame…"));
+      hls.on(Hls.Events.ERROR, (_event, data) => {
+        if (data.fatal) report("HLS FATAL: " + data.type + " / " + data.details);
+      });
+      hls.loadSource(SAMPLE);
+      hls.attachMedia(video);
+    } else if (nativeHls) {
+      report("Engine: native HLS fallback. Đang tải manifest…");
+      video.src = SAMPLE;
+      video.load();
+    } else {
+      report("Thiết bị không hỗ trợ HLS native hoặc Media Source Extensions.");
+      return;
+    }
+    timer = setTimeout(() => {
+      if (video.readyState < 1 || video.videoWidth === 0) {
+        report("TIMEOUT: không nhận được metadata/frame trong 15 giây. Kiểm tra mạng, CORS và Console.");
+      }
+    }, 15000);
+  });
+  video.addEventListener("loadedmetadata", () => {
+    if (timer) clearTimeout(timer);
+    timer = null;
+    playButton.disabled = false;
+    report("PASS: metadata loaded · " + video.videoWidth + "×" + video.videoHeight + " · readyState=" + video.readyState + "\nNhấn PHÁT THỬ để xác minh dữ liệu media thực tế.");
+  });
+  video.addEventListener("playing", () => {
+    startTime = video.currentTime;
+    setTimeout(() => {
+      const advanced = video.currentTime > startTime;
+      report((advanced ? "PASS" : "CHECK") + ": playing event · currentTime=" + video.currentTime.toFixed(2) + "s · readyState=" + video.readyState + " · " + video.videoWidth + "×" + video.videoHeight);
+    }, 1200);
+  });
+  video.addEventListener("error", () => report("MEDIA ERROR: code=" + (video.error?.code || "unknown") + ". Xem Console và Network để biết lỗi manifest/segment."));
+  playButton.addEventListener("click", async () => {
+    try { await video.play(); } catch (error) { report("PLAY BLOCKED: " + error.message + ". Hãy chạm trực tiếp nút phát của video."); }
+  });
+  window.addEventListener("pagehide", cleanup);
+})();
+</script>
+</body>
+</html>
