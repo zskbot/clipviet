@@ -47,8 +47,7 @@ export function parsePlayUrls(raw, playFrom = "") {
     lineName: names[lineIndex] || "Line " + (lineIndex + 1),
     episodes: line.split("#").filter(Boolean).map((segment, episodeIndex) => {
       const urlStart = segment.search(/https?:\/\//i);
-      // Split at the last delimiter before the URL. This preserves '$' in either
-      // the episode label or URL while retaining the AppleCMS lastIndexOf rule.
+      // Split at the last delimiter before the URL. Preserve '$' in the URL.
       const separator = urlStart >= 0 ? segment.lastIndexOf("$", urlStart) : segment.lastIndexOf("$");
       const name = separator >= 0 ? segment.slice(0, separator) : "";
       const url = separator >= 0 ? segment.slice(separator + 1) : segment;
@@ -66,11 +65,14 @@ function assertMetadataRights(config) {
 function assertPlaybackRights(config, videoRights) {
   assertMetadataRights(config);
   const expiry = Date.parse(videoRights?.expiresAt || "");
-  if (config.rights?.playbackApproved !== true || videoRights?.approved !== true ||
+  const uses = Array.isArray(videoRights?.permittedUses) ? videoRights.permittedUses : [];
+  if (config.rights?.status !== "PLAYBACK_APPROVED" || config.rights?.playbackApproved !== true ||
+      videoRights?.approved !== true || videoRights?.playbackMode !== "owner_hosted_stream" ||
+      !uses.includes("owner_hosted_stream") ||
       !Number.isFinite(expiry) || expiry <= Date.now() ||
       !Array.isArray(videoRights?.territories) ||
       !(videoRights.territories.includes("GLOBAL") || videoRights.territories.includes("VN"))) {
-    throw new ProviderError(config.id, "Playback is blocked: provider and per-video rights are not approved.");
+    throw new ProviderError(config.id, "Playback is blocked: provider and per-video stream rights are not approved.");
   }
 }
 export function createAppleCmsProvider(config, fetchImpl = fetch) {
