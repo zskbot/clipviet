@@ -2,7 +2,7 @@ name: Browse responsive browser regression
 
 on:
   push:
-    branches: ["fix/browse-responsive-regression"]
+    branches: ["fix/browse-responsive-regression", "staging/authorized-video-platform-20261207"]
   pull_request:
     branches: [main]
     paths:
