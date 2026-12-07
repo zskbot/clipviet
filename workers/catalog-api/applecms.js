@@ -1,3 +1,4 @@
+import { parseAppleCmsPlayLines, filterAppleCmsLeafCategories } from "../../lib/applecms-core.mjs";
 const PROVIDERS = [
   { id: "souavzy", name: "Souavzy · Main", role: "primary", envKey: "APPLECMS_SOUAVZY_URL", host: "api.souavzy.vip", enabled: true },
   { id: "apiyutu", name: "ApiYutu · Backup 1", role: "backup", envKey: "APPLECMS_APIYUTU_URL", host: "apiyutu.com", enabled: true },
@@ -101,22 +102,14 @@ function getProvider(id, env) {
   return { ...configured, baseUrl: url.toString(), rights };
 }
 export function parsePlayUrls(raw, playFrom) {
-  if (!raw) return [];
-  const froms = String(playFrom || "").split("$$$");
-  return String(raw).split("$$$").map((line, li) => ({
-    lineName: froms[li] || "线路" + (li + 1),
-    episodes: line.split("#").filter(Boolean).map((segment, i) => {
-      const pos = segment.lastIndexOf("$");
-      const name = pos > -1 ? segment.slice(0, pos) : "";
-      const url = pos > -1 ? segment.slice(pos + 1) : segment;
-      let safeUrl = "";
-      try {
-        const parsed = new URL(url);
-        if (parsed.protocol === "https:" && !parsed.username && !parsed.password) safeUrl = parsed.href;
-      } catch {}
-      return { index: i, name: name || "第 " + (i + 1) + " 集", url: safeUrl };
-    }).filter(ep => ep.url)
-  })).filter(line => line.episodes.length);
+  return parseAppleCmsPlayLines(raw, playFrom).map(line => ({
+    lineName: line.lineName,
+    episodes: line.episodes.map(episode => ({
+      index: episode.index,
+      name: episode.name,
+      url: episode.url
+    }))
+  }));
 }
 export function mapVideo(provider, row, env = {}) {
   const sourceId = String(row.vod_id ?? "");
@@ -199,13 +192,7 @@ async function fetchProviderJson(provider, params) {
 export async function getProviderCategories(providerId, env) {
   const provider = getProvider(providerId, env);
   const payload = await fetchProviderJson(provider, { ac: "list" });
-  const all = (payload.class || []).filter(item => !EXCLUDED_AGE_LABEL.test(String(item.type_name || ""))).map(item => ({
-    id: Number(item.type_id) || 0,
-    parentId: Number(item.type_pid) || 0,
-    name: String(item.type_name || "")
-  })).filter(item => item.id && item.name);
-  const parentIds = new Set(all.map(item => item.parentId).filter(Boolean));
-  return all.filter(item => !parentIds.has(item.id));
+  return filterAppleCmsLeafCategories(payload.class);
 }
 export async function listProviderVideos(providerId, options = {}, env) {
   const provider = getProvider(providerId, env);
