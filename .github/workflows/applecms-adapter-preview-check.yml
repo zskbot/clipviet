@@ -1,0 +1,28 @@
+name: AppleCMS adapter Preview checks
+
+on:
+  push:
+    branches:
+      - feat/maccms-adapter-correctness-preview-20261207
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  adapter-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run adapter and rights-gate regression tests
+        run: node --test tests/maccms-provider.test.mjs tests/provider-api-rights-preview.test.mjs tests/provider-rights-gate.test.mjs
+      - name: Syntax-check adapter modules
+        run: |
+          node --input-type=module --check < lib/maccms-provider.mjs
+          node --input-type=module --check < workers/catalog-api/applecms.js
