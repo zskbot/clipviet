@@ -25,7 +25,7 @@ const envFor = (mode = "metadata_only", uses = ["metadata_only"], extra = {}) =>
   VIDEO_VIDEO_RIGHTS_JSON: JSON.stringify({ "souavzy:42": videoApproval(uses) })
 });
 const fixture = {
-  code: 1, page: 1, pagecount: 1, total: 1, limit: 30,
+  code: 1, page: 2, pagecount: 9, total: 81, limit: 10,
   class: [{ type_id: 1, type_pid: 0, type_name: "Root" }, { type_id: 2, type_pid: 1, type_name: "Category" }],
   list: [{
     vod_id: 42, vod_name: "Authorized Fixture", type_id: 2, type_name: "Category",
@@ -37,17 +37,19 @@ const fixture = {
 function harness() {
   const oldFetch = globalThis.fetch, oldCaches = globalThis.caches;
   let calls = 0;
+  const requestedUrls = [];
   globalThis.caches = { default: { match: async () => null, put: async () => null } };
   globalThis.fetch = async input => {
     calls++;
     const u = new URL(String(input));
+    requestedUrls.push(u);
     const body = u.searchParams.get("ac") === "list"
       ? { code: 1, class: fixture.class, list: [] }
-      : { code: 1, page: 1, pagecount: 1, total: 1, limit: 30, list: fixture.list };
+      : { code: 1, page: 2, pagecount: 9, total: 81, limit: 10, list: fixture.list };
     return new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
   };
   const request = path => new Request("https://worker.example" + path, { headers: { Origin: origin } });
-  return { calls: () => calls, request, restore: () => { globalThis.fetch = oldFetch; globalThis.caches = oldCaches; } };
+  return { calls: () => calls, requestedUrls, request, restore: () => { globalThis.fetch = oldFetch; globalThis.caches = oldCaches; } };
 }
 
 test("metadata preview status distinguishes configured pending providers", async () => {
@@ -70,6 +72,40 @@ test("metadata worker refuses provider requests before network access without pr
     assert.equal(response.status, 403);
     assert.equal(body.code, "PROVIDER_RIGHTS_PENDING");
     assert.equal(h.calls(), 0);
+  } finally { h.restore(); }
+});
+
+
+test("metadata worker uses each upstream page limit and never sends a hardcoded limit", async () => {
+  const h = harness();
+  try {
+    const response = await metadataWorker.fetch(
+      h.request("/api/catalog/videos?sourceId=souavzy&page=2&categoryId=2&keyword=%E4%B8%AD%E6%96%87"),
+      envFor()
+    );
+    const body = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(h.requestedUrls.length, 1);
+    const requested = h.requestedUrls[0];
+    assert.equal(requested.searchParams.get("ac"), "detail");
+    assert.equal(requested.searchParams.get("pg"), "2");
+    assert.equal(requested.searchParams.get("t"), "2");
+    assert.equal(requested.searchParams.get("wd"), "中文");
+    assert.equal(requested.searchParams.has("limit"), false);
+    assert.equal(body.page, 2);
+    assert.equal(body.pageCount, 9);
+    assert.equal(body.total, 81);
+    assert.equal(body.limit, 10);
+  } finally { h.restore(); }
+});
+
+test("metadata categories expose leaf categories only and exclude root groups", async () => {
+  const h = harness();
+  try {
+    const response = await metadataWorker.fetch(h.request("/api/providers/souavzy/categories"), envFor());
+    const body = await response.json();
+    assert.equal(response.status, 200);
+    assert.deepEqual(body.data, [{ id: 2, parentId: 1, name: "Category" }]);
   } finally { h.restore(); }
 });
 
