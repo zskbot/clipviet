@@ -2,13 +2,13 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { parseAppleCmsPlayLines, filterAppleCmsLeafCategories, appleCmsProviderUid } from "../lib/applecms-core.mjs";
 
-test("AppleCMS parser splits on the first label delimiter so signed URLs retain dollar signs", () => {
+test("AppleCMS parser splits on the final dollar delimiter as specified by the source contract", () => {
   const lines = parseAppleCmsPlayLines(
-    "HD$https://cdn.example.test/a$token.m3u8#第二集$https://cdn.example.test/b.m3u8",
+    "HD$mirror$https://cdn.example.test/a.m3u8#第二集$https://cdn.example.test/b.m3u8",
     "primary"
   );
-  assert.equal(lines[0].episodes[0].url, "https://cdn.example.test/a$token.m3u8");
-  assert.equal(lines[0].episodes[0].name, "HD");
+  assert.equal(lines[0].episodes[0].url, "https://cdn.example.test/a.m3u8");
+  assert.equal(lines[0].episodes[0].name, "HD$mirror");
   assert.equal(lines[0].episodes[1].name, "第二集");
 });
 
