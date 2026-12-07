@@ -1,0 +1,22 @@
+name = "clipviet-ezuikit-private-camera-preview"
+main = "src/index.mjs"
+compatibility_date = "2026-12-08"
+workers_dev = true
+
+[vars]
+# Replace with the exact HTTPS origin of the ClipViet Preview page.
+CAMERA_ALLOWED_ORIGINS = "https://REPLACE-WITH-EXACT-PREVIEW.pages.dev"
+# Use the EZVIZ Open Platform API endpoint for the account's region.
+EZVIZ_API_BASE_URL = "https://open.ys7.com"
+# SDK service domain. Vietnam accounts may use https://ivnopen.ezvizlife.com.
+EZVIZ_OPEN_DOMAIN = "https://open.ys7.com"
+# Non-secret device metadata. Keep this Worker private behind Cloudflare Access.
+EZVIZ_DEVICE_SERIAL = "REPLACE_WITH_DEVICE_SERIAL"
+EZVIZ_CHANNEL_NO = "1"
+
+# Configure these as Worker secrets, never as [vars]:
+# EZVIZ_APP_KEY
+# EZVIZ_APP_SECRET
+# ACCESS_TEAM_DOMAIN
+# ACCESS_AUD
+# CAMERA_ACCESS_GROUP_ID
