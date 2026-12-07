@@ -15,7 +15,7 @@
   <header class="topbar">
     <a class="brand" href="./" aria-label="ClipViet.live trang chủ"><img src="./clipviet-logo.svg" alt=""><span>Clip<span class="brand-accent">Viet</span><small>.live</small></span></a>
     <nav aria-label="Điều hướng" class="primary-nav"><a href="./browse/">Khám phá video</a><a href="#catalog">Mới nhất</a><a href="#about">Giới thiệu</a><a href="./watch/">Trình phát</a><a href="./video/android-player.html">Android Player SDK</a><a href="./video/jasna.html">Jasna GPU</a><a href="./api-docs/">API Docs</a><a href="./sources.html">Nguồn liên kết</a></nav>
-    <form hidden id="search-form" role="search" aria-label="Tìm kiếm thư viện"><input id="search" type="search" placeholder="Tìm video..." aria-label="Tìm video"><button type="submit">TÌM</button></form>
+    <form id="search-form" role="search" aria-label="Tìm kiếm thư viện"><input id="search" type="search" placeholder="Tìm video..." aria-label="Tìm video"><button type="submit">TÌM</button></form>
     <button id="menu-toggle" class="menu-toggle" type="button" aria-label="Mở menu điều hướng" aria-expanded="false" aria-controls="filter-menu"><span></span><span></span><span></span></button>
     <aside id="filter-menu" class="filter-menu" role="dialog" aria-modal="true" aria-label="Menu điều hướng và bộ lọc" tabindex="-1" hidden>
       <div class="filter-menu-head"><div><h2>Điều hướng</h2></div><button id="menu-close" class="menu-close" type="button" aria-label="Đóng menu">×</button></div>
@@ -87,21 +87,8 @@
       <div class="footer-discover-heading"><p class="eyebrow">DISCOVER / SEARCH</p></div>
     <section class="catalog" id="catalog" aria-labelledby="catalog-title">
       <div class="section-heading"><div><p class="eyebrow">VIDEO MỚI CẬP NHẬT</p><h2 id="catalog-title" class="visually-hidden">Danh sách video</h2></div><span id="result-count">0 VIDEO</span></div>
-      <div class="home-category-grid" aria-label="Khám phá danh mục video">
-        <a class="home-category-card" href="./browse/?quick=actors"><span class="home-category-mark" aria-hidden="true">01</span><span class="home-category-copy"><strong>Diễn viên</strong><small>KHÁM PHÁ DANH MỤC</small></span><span class="home-category-arrow" aria-hidden="true">↗</span></a>
-        <a class="home-category-card" href="./browse/?quick=genres"><span class="home-category-mark" aria-hidden="true">02</span><span class="home-category-copy"><strong>Thể loại</strong><small>KHÁM PHÁ DANH MỤC</small></span><span class="home-category-arrow" aria-hidden="true">↗</span></a>
-        <a class="home-category-card" href="./browse/?quick=vietnam"><span class="home-category-mark" aria-hidden="true">03</span><span class="home-category-copy"><strong>Việt Nam</strong><small>KHÁM PHÁ DANH MỤC</small></span><span class="home-category-arrow" aria-hidden="true">↗</span></a>
-        <a class="home-category-card" href="./browse/?quick=vietsub"><span class="home-category-mark" aria-hidden="true">04</span><span class="home-category-copy"><strong>Vietsub</strong><small>KHÁM PHÁ DANH MỤC</small></span><span class="home-category-arrow" aria-hidden="true">↗</span></a>
-        <a class="home-category-card" href="./browse/?quick=china"><span class="home-category-mark" aria-hidden="true">05</span><span class="home-category-copy"><strong>Trung Quốc</strong><small>KHÁM PHÁ DANH MỤC</small></span><span class="home-category-arrow" aria-hidden="true">↗</span></a>
-        <a class="home-category-card" href="./browse/?quick=europe"><span class="home-category-mark" aria-hidden="true">06</span><span class="home-category-copy"><strong>Âu - Mỹ</strong><small>KHÁM PHÁ DANH MỤC</small></span><span class="home-category-arrow" aria-hidden="true">↗</span></a>
-        <a class="home-category-card" href="./browse/?quick=uncensored"><span class="home-category-mark" aria-hidden="true">07</span><span class="home-category-copy"><strong>Không Che</strong><small>KHÁM PHÁ DANH MỤC</small></span><span class="home-category-arrow" aria-hidden="true">↗</span></a>
-        <a class="home-category-card" href="./browse/?quick=jav"><span class="home-category-mark" aria-hidden="true">08</span><span class="home-category-copy"><strong>JAV HD</strong><small>KHÁM PHÁ DANH MỤC</small></span><span class="home-category-arrow" aria-hidden="true">↗</span></a>
-        <a class="home-category-card" href="./browse/?quick=beauty"><span class="home-category-mark" aria-hidden="true">09</span><span class="home-category-copy"><strong>Gái Xinh</strong><small>KHÁM PHÁ DANH MỤC</small></span><span class="home-category-arrow" aria-hidden="true">↗</span></a>
-        <a class="home-category-card" href="./browse/?quick=amateur"><span class="home-category-mark" aria-hidden="true">10</span><span class="home-category-copy"><strong>Nghiệp Dư</strong><small>KHÁM PHÁ DANH MỤC</small></span><span class="home-category-arrow" aria-hidden="true">↗</span></a>
-        <a class="home-category-card" href="./browse/?quick=xvideos"><span class="home-category-mark" aria-hidden="true">11</span><span class="home-category-copy"><strong>Xvideos</strong><small>KHÁM PHÁ DANH MỤC</small></span><span class="home-category-arrow" aria-hidden="true">↗</span></a>
-        <a class="home-category-card" href="./browse/?quick=xnxx"><span class="home-category-mark" aria-hidden="true">12</span><span class="home-category-copy"><strong>Xnxx</strong><small>KHÁM PHÁ DANH MỤC</small></span><span class="home-category-arrow" aria-hidden="true">↗</span></a>
-      </div>
-      <div class="active-filters" id="active-filters" aria-live="polite"></div>
+      <div id="home-category-grid" class="home-category-grid" aria-label="Khám phá danh mục video" hidden></div>
+      <p id="home-categories-empty" class="empty-state">Danh mục sẽ xuất hiện khi có nguồn metadata được cấp quyền.</p>      <div class="active-filters" id="active-filters" aria-live="polite"></div>
       <div class="filters"><div id="categories" class="category-list" aria-label="Lọc thể loại"></div></div>
       <div id="video-grid" class="video-grid" aria-live="polite"></div>
       <p id="empty-state" class="empty-state" hidden>Không tìm thấy video phù hợp.</p>
