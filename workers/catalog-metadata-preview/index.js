@@ -62,7 +62,7 @@ function providerStatus(provider, env) {
     id: provider.id, name: provider.name, role: provider.role,
     protocol: "AppleCMS V10", configured, rightsApproved: approved,
     playbackMode: approved ? rights.playbackMode : "none",
-    status: !configured ? "NOT_CONFIGURED" : !approved ? "PENDING_RIGHTS" :
+    status: !approved ? "PENDING_RIGHTS" :
       rights.playbackMode === "metadata_only" ? "METADATA_ONLY" : "PLAYBACK_APPROVED",
     operationalState: "NOT_CHECKED"
   };
