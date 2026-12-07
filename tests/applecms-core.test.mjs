@@ -18,7 +18,7 @@ test("AppleCMS parser preserves multiple routes and route names", () => {
     "main$$$backup"
   );
   assert.deepEqual(lines.map((line) => line.lineName), ["main", "backup"]);
-  assert.equal(lines[0].episodes[0].name, "第 1 集");
+  assert.equal(lines[0].episodes[0].name, "Tập 1");
   assert.equal(lines.length, 2);
 });
 
