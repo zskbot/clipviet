@@ -5,7 +5,7 @@
 - `src/providers/applecms/adapter.mjs`: reusable AppleCMS V10 adapter.
 - `tests/applecms-adapter.test.mjs`: parser, mapping, paging, search, detail, error and rights-gate tests.
 - `site/diagnostics/hls-fixture.html`: browser-only HLS sample harness for authorized device QA.
-- `.github/workflows/applecms-adapter-tests.yml`: Node 22 test workflow.
+- `.github/workflows/applecms-adapter-tests.yml`: Node 22 fixture-only test workflow.
 
 ## Provider contract
 
@@ -15,9 +15,9 @@ The adapter exposes:
 - `list({ page, categoryId, keyword })`: calls `ac=detail`, maps metadata and preserves upstream `page`, `pagecount`, `total`, and `limit`.
 - `search(keyword, options)`: delegates to the same list contract with UTF-8 URL encoding handled by `URLSearchParams`.
 - `getById(id)`: calls `ac=detail&ids=...` and returns normalized metadata only.
-- `getPlayback(id, videoRights)`: separately checks provider and per-video rights before requesting detail and parsing playlist data.
+- `getPlayback(id, videoRights)`: separately checks provider and per-video rights before requesting detail and parsing playlist data. It also requires an explicit per-video media-host allowlist and accepts HTTPS URLs only.
 
-The pure `parsePlayUrls(raw, playFrom)` parser supports the AppleCMS `$$$` line separator and `#` episode separator. It uses `lastIndexOf("$")` so a dollar sign embedded in a media URL is not treated as the name/URL delimiter. Parsing a fixture is not authorization to publish or play the resulting URL.
+The pure `parsePlayUrls(raw, playFrom)` parser supports the AppleCMS `$$$` line separator and `#` episode separator. It uses `lastIndexOf("$", urlStart)` to find the last delimiter before the URL scheme, preserving dollar signs inside a URL. Parsing a fixture is not authorization to publish or play the resulting URL.
 
 ## Quarantine defaults
 
@@ -31,7 +31,7 @@ The five source IDs from the supplied integration specification are represented 
 
 Each defaults to `PENDING_RIGHTS`, `quarantined=true`, `metadataApproved=false`, and `playbackApproved=false`. The registry stores environment-variable names, not upstream URLs. `providerStatus()` does not probe any endpoint. The adapter rejects categories, list, search, and detail calls before invoking fetch while a provider remains quarantined.
 
-No production source URL is configured by this implementation. Do not add a source URL or change a provider to `METADATA_ONLY` / `PLAYBACK_APPROVED` until the relevant rights evidence is reviewed and approved. Playback additionally requires a separate unexpired per-video grant covering the user's territory.
+No production source URL is configured by this implementation. Do not add a source URL or change a provider to `METADATA_ONLY` / `PLAYBACK_APPROVED` until the relevant rights evidence is reviewed and approved. Playback additionally requires a separate unexpired per-video grant covering the user's territory and an exact media-host allowlist.
 
 ## HLS device QA
 
@@ -46,7 +46,7 @@ This fixture is independent from all AppleCMS sources. A successful desktop buil
 
 ## Test coverage
 
-Run `npm test` with Node 22 or later. Tests cover leaf categories, metadata normalization, provider-scoped IDs, `lastIndexOf("$")`, multiple lines and episodes, query parameters and pagination, upstream HTTP errors, zero-network quarantine behavior, and playback denial without per-video rights.
+Run `node --test tests/applecms-adapter.test.mjs` with Node 22 or later. Tests cover leaf categories, metadata normalization, provider-scoped IDs, dollar-delimiter parsing, multiple lines and episodes, query parameters and pagination, upstream HTTP errors, zero-network quarantine behavior, and playback denial without per-video rights. The Pages build also runs the existing repository rights/provider contract tests.
 
 ## Deployment boundary
 
