@@ -40,6 +40,7 @@ jobs:
           node --test \
             tests/maccms-provider.test.mjs \
             tests/provider-rights-gate.test.mjs \
+            tests/provider-api-rights-preview.test.mjs \
             tests/empty-catalog-preview.test.mjs \
             tests/video-api-contract.test.mjs \
             tests/video-search-contract.test.mjs \
