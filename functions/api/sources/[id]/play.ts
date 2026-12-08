@@ -9,6 +9,6 @@ export const onRequestGet=async({params,env}:{params:{id:string};env:Env})=>{
   return json({ok:true,mode:"unified",kind:"page",url:source.url,title:source.title||source.host});
  if(source.status!=="ready")return json({ok:false,error:"Nguồn này cần connector nền tảng trước khi phát."},409);
  if(source.connector==="html5"||source.connector==="hls")return json({ok:true,mode:"unified",kind:source.connector,url:source.url,title:source.title});
- if(["youtube","vimeo","dailymotion"].includes(source.connector))return json({ok:true,mode:"unified",kind:"embed",url:source.embedUrl,title:source.title});
+ if(["youtube","vimeo","dailymotion","external-embed"].includes(source.connector))return json({ok:true,mode:"unified",kind:"embed",url:source.embedUrl,title:source.title});
  return json({ok:false,error:"Chưa có adapter phát tương thích cho nguồn này."},409);
 };
