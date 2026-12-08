@@ -23,8 +23,8 @@ function parseUrls(markdown){
  const found=[];
  for(const raw of markdown.split(/\r?\n/)){
   const line=raw.trim().replace(/^\s*(?:[-*+]\s+|\d+[.)]\s+)/,"").trim();
-  if(!line||line.startsWith("#")||line.startsWith("`"))continue;
-  const match=line.match(/https:\/\/[^\s<>]+/i);
+  if(!line||line.startsWith("#"))continue;
+  const match=line.match(/https?:\/\/[^\s<>]+/i);
   if(match)found.push(match[0].replace(/[),.;]+$/,""));
  }
  return [...new Set(found)];
@@ -38,23 +38,29 @@ $("source-form").addEventListener("submit",async event=>{
  event.preventDefault();banner.hidden=true;batch.replaceChildren();
  if(!$("source-authorized").checked){status.textContent="Cần xác nhận quyền truy cập và phát nguồn.";return;}
  const urls=parseUrls($("source-urls").value);
- if(!urls.length){status.textContent="Chưa tìm thấy URL HTTPS hợp lệ trong danh sách.";return;}
+ if(!urls.length){status.textContent="Chưa tìm thấy URL hợp lệ. Mỗi dòng cần có URL đầy đủ bắt đầu bằng https://.";return;}
  if(urls.length>100){status.textContent="Mỗi lượt hỗ trợ tối đa 100 URL.";return;}
- submit.disabled=true;status.textContent="Đang xử lý "+urls.length+" URL…";
- const updates=urls.map(url=>({url,set:addBatchRow(url)}));
- let succeeded=0,failed=0,duplicates=0;
- await Promise.all(updates.map(async item=>{
-  try{
-   const r=await fetch("/api/sources",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url:item.url,authorized:true})});
-   const d=await r.json();if(!r.ok||!d.ok)throw new Error(d.error||"HTTP "+r.status);
-   succeeded++;if(d.duplicate)duplicates++;
-   item.set("success",d.duplicate?"✓ ĐÃ TỒN TẠI":"✓ ĐÃ TÍCH HỢP · "+String(d.source.status).toUpperCase());
-  }catch(error){failed++;item.set("error","✕ "+error.message);}
- }));
- submit.disabled=false;
- status.textContent="Hoàn tất xử lý "+urls.length+" URL.";
- if(failed===0){banner.hidden=false;banner.textContent="Cập nhật thành công ✅ · "+succeeded+" URL đã được ghi nhận"+(duplicates?" · "+duplicates+" URL đã tồn tại":"")+". Các nguồn được hiển thị bên dưới lớp nền tích hợp.";}
- else{banner.hidden=false;banner.textContent="Đã xử lý "+succeeded+"/"+urls.length+" URL · "+failed+" URL lỗi. Chỉ URL thành công được lưu; xem trạng thái từng dòng phía trên.";}
- await load();
+ submit.disabled=true;status.textContent="Đang gửi batch "+urls.length+" URL…";
+ const rows=urls.map(url=>({url,set:addBatchRow(url)}));
+ try{
+  const response=await fetch("/api/sources",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({urls,authorized:true})});
+  let data;try{data=await response.json();}catch{throw new Error("API trả về dữ liệu không phải JSON (HTTP "+response.status+").");}
+  if(!Array.isArray(data.results))throw new Error(data.error||"API không trả kết quả theo từng URL (HTTP "+response.status+").");
+  const resultMap=new Map(data.results.map(item=>[item.url,item]));
+  let succeeded=0,failed=0;
+  for(const row of rows){
+   const result=resultMap.get(new URL(row.url).href);
+   if(!result){failed++;row.set("error","✕ API không trả kết quả cho URL này.");continue;}
+   if(result.ok){succeeded++;row.set("success",result.duplicate?"✓ ĐÃ TỒN TẠI":"✓ ĐÃ GHI NHẬN · "+String(result.source?.status||"unknown").toUpperCase());}
+   else{failed++;row.set("error","✕ "+(result.code||"API_ERROR")+" · "+(result.error||"Không thể xử lý URL."));}
+  }
+  status.textContent="Batch hoàn tất · "+succeeded+" thành công · "+failed+" lỗi.";
+  banner.hidden=false;
+  banner.textContent=failed===0?"Cập nhật thành công ✅ · "+succeeded+" URL đã được ghi nhận.":"Đã xử lý "+succeeded+"/"+urls.length+" URL · "+failed+" URL lỗi. Chỉ URL thành công được ghi nhận.";
+ }catch(error){
+  for(const row of rows)row.set("error","✕ "+error.message);
+  status.textContent="Batch thất bại · Không xác nhận được dữ liệu lưu.";
+  banner.hidden=false;banner.textContent="Không thể xác nhận lưu nguồn. Hãy tải lại danh sách trước khi gửi lại để tránh thêm trùng.";
+ }finally{submit.disabled=false;await load();}
 });
 load();
