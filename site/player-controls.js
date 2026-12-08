@@ -93,11 +93,9 @@ function playApiVideo(video, videoId) {
 const imageDefaults = { brightness: 100, contrast: 100, saturation: 100 };
 const imageSettings = { ...imageDefaults };
 
-function isPlaybackAuthorized(video) {
-  const expiry = Date.parse(video?.rightsExpiresAt || video?.licenseExpiresAt || "");
-  return video?.rightsVerified === true && video?.rightsStatus === "APPROVED" &&
-    Number.isFinite(expiry) && expiry > Date.now() &&
-    video?.playbackEnabled === true && video?.playbackRightsApproved === true;
+function hasPlayableSource(video) {
+  if (getApiVideoId(video)) return true;
+  return Boolean(getSource(video));
 }
 
 function setStatus(message, show = true) {
@@ -108,7 +106,7 @@ function setStatus(message, show = true) {
 function setFallback(url) {
   if (!fallback) return;
   const candidate = url || activeVideo?.originalUrl || activeVideo?.original_url || activeVideo?.sourceUrl || activeVideo?.source_url || "";
-  const target = isPlaybackAuthorized(activeVideo) ? candidate : "";
+  const target = hasPlayableSource(activeVideo) ? candidate : "";
   fallback.href = target || "#";
   fallback.hidden = !target;
 }
@@ -188,8 +186,14 @@ function getSource(video) {
   const hlsUrl = video.hlsUrl || video.hls_url || video.m3u8 || video.m3u8Url || video.m3u8_url || video.hls || (hlsSource && sourceUrl(hlsSource));
   const mp4Url = video.videoUrl || video.video_url || video.playbackUrl || video.playback_url || video.mp4Url || video.mp4_url || video.playUrl || video.play_url || (mp4Source && sourceUrl(mp4Source));
   const url = hlsUrl || mp4Url;
-  if (typeof url !== "string" || !/^https?:\/\//i.test(url)) return null;
-  return { url, hls: Boolean(hlsUrl), fallbackUrl: video.originalUrl || video.original_url || video.sourceUrl || video.source_url || "" };
+  if (typeof url !== "string") return null;
+  let parsed;
+  try { parsed = new URL(url); } catch { return null; }
+  if (parsed.protocol !== "https:" || parsed.username || parsed.password) return null;
+  const fallbackCandidate = video.originalUrl || video.original_url || video.sourceUrl || video.source_url || "";
+  let fallbackUrl = "";
+  try { const fallback = new URL(fallbackCandidate); if (fallback.protocol === "https:" && !fallback.username && !fallback.password) fallbackUrl = fallback.href; } catch {}
+  return { url: parsed.href, hls: Boolean(hlsUrl), fallbackUrl };
 }
 function loadHlsLibrary() {
   if (window.Hls) return Promise.resolve(window.Hls);
@@ -230,7 +234,7 @@ function playFeaturedVideo(video) {
   if (!player || !video) return;
   const apiVideoId = getApiVideoId(video);
   if (apiVideoId) {
-    if (!isPlaybackAuthorized(video)) {
+    if (!hasPlayableSource(video)) {
       destroyHls();
       destroyApiVideoPlayer();
       player.pause();
@@ -244,7 +248,7 @@ function playFeaturedVideo(video) {
     playApiVideo(video, apiVideoId);
     return;
   }
-  if (!isPlaybackAuthorized(video)) {
+  if (!hasPlayableSource(video)) {
     destroyHls();
     destroyApiVideoPlayer();
     player.pause();
