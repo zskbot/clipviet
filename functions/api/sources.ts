@@ -47,6 +47,7 @@ function classify(u:URL):Resolution{
 }
 function rowToSource(row:any):Source{return{id:String(row.id),url:String(row.url),host:String(row.host),title:String(row.title),kind:String(row.kind),status:String(row.status),playbackMode:String(row.playback_mode),createdAt:String(row.created_at),connector:String(row.connector),...(row.embed_url?{embedUrl:String(row.embed_url)}:{}),...(row.private_invite?{privateInvite:true}:{})};}
 function insertStatement(db:D1Database,s:Source){return db.prepare("INSERT INTO universal_video_sources (id,url,host,title,kind,status,playback_mode,connector,embed_url,private_invite,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(url) DO NOTHING").bind(s.id,s.url,s.host,s.title,s.kind,s.status,s.playbackMode,s.connector,s.embedUrl??null,s.privateInvite?1:0,s.createdAt);}
+function insertLimitedStatement(db:D1Database,s:Source){return db.prepare("INSERT INTO universal_video_sources (id,url,host,title,kind,status,playback_mode,connector,embed_url,private_invite,created_at) SELECT ?,?,?,?,?,?,?,?,?,?,? WHERE (SELECT COUNT(*) FROM universal_video_sources) < 250 ON CONFLICT(url) DO NOTHING").bind(s.id,s.url,s.host,s.title,s.kind,s.status,s.playbackMode,s.connector,s.embedUrl??null,s.privateInvite?1:0,s.createdAt);}
 async function migrateLegacy(env:Env){
  const db=env.UNIVERSAL_SOURCES_DB;if(!db)throw new Error("D1_BINDING_MISSING");
  if(!env.UNIVERSAL_SOURCES)return;
@@ -88,20 +89,17 @@ export const onRequestPost=async({request,env}:{request:Request;env:Env})=>{
    const url=p.check.url.href;if(unique.has(url)){results[i]={url,ok:false,code:"DUPLICATE_IN_BATCH",error:"URL này xuất hiện nhiều lần trong cùng batch."};return;}
    const source:Source={id:crypto.randomUUID(),url,host:p.check.url.hostname.toLowerCase(),title:p.check.url.hostname,...classify(p.check.url),createdAt:new Date().toISOString()};
    unique.set(url,source);});
-  const current=await env.UNIVERSAL_SOURCES_DB.prepare("SELECT COUNT(*) AS total FROM universal_video_sources").first<{total:number}>();
-  const existingTotal=Number(current?.total||0);
-  const candidates=[...unique.values()];
-  const room=Math.max(0,250-existingTotal);
-  const accepted=candidates.slice(0,room),overLimit=candidates.slice(room);
-  for(const s of overLimit){const indexes=parsed.map((p,i)=>p.check.url?.href===s.url?i:-1).filter(i=>i>=0);for(const i of indexes)results[i]={url:s.url,ok:false,code:"SOURCE_LIMIT",error:"Đã đạt giới hạn 250 nguồn Preview."};}
+  const accepted=[...unique.values()];
   if(accepted.length){
-   const insertResults=await env.UNIVERSAL_SOURCES_DB.batch(accepted.map(s=>insertStatement(env.UNIVERSAL_SOURCES_DB!,s)));
+   const insertResults=await env.UNIVERSAL_SOURCES_DB.batch(accepted.map(s=>insertLimitedStatement(env.UNIVERSAL_SOURCES_DB!,s)));
    const rows=await env.UNIVERSAL_SOURCES_DB.prepare("SELECT id,url,host,title,kind,status,playback_mode,connector,embed_url,private_invite,created_at FROM universal_video_sources WHERE url IN ("+accepted.map(()=>"?").join(",")+")").bind(...accepted.map(s=>s.url)).all();
    const stored=new Map((rows.results||[]).map((r:any)=>[String(r.url),rowToSource(r)]));
-   const addedByUrl=new Map(accepted.map((s,i)=>[s.url,Number(insertResults[i]?.meta?.changes||0)>0]));
-   for(const s of accepted){const saved=stored.get(s.url);if(!saved)throw new Error("D1_VERIFY_MISSING:"+s.url);
+   for(const s of accepted){
+    const saved=stored.get(s.url);
     const indexes=parsed.map((p,i)=>p.check.url?.href===s.url?i:-1).filter(i=>i>=0);
-    for(const i of indexes){const added=addedByUrl.get(s.url)===true;results[i]={url:s.url,ok:true,duplicate:!added,source:saved};}
+    if(!saved){for(const i of indexes)results[i]={url:s.url,ok:false,code:"SOURCE_LIMIT",error:"Đã đạt giới hạn 250 nguồn Preview."};continue;}
+    const added=Number(insertResults[accepted.indexOf(s)]?.meta?.changes||0)>0;
+    for(const i of indexes)results[i]={url:s.url,ok:true,duplicate:!added,source:saved};
    }
   }
   const finalSources=await readSources(env),succeeded=results.filter(x=>x?.ok).length,failed=inputs.length-succeeded,added=accepted.filter(s=>results.find(x=>x?.url===s.url&&x.ok&&!x.duplicate)).length;
