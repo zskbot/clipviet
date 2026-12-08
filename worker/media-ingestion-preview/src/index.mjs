@@ -3,7 +3,7 @@ const MAX_OBJECT_BYTES = 150 * 1024 * 1024;
 const MAX_BUCKET_BYTES = 4 * 1024 * 1024 * 1024;
 const MAX_OBJECTS = 1000;
 const ALLOWED_TYPES = new Set(["video/mp4", "video/webm"]);
-const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff" };
+const JSON_HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", "x-content-type-options": "nosniff", "access-control-allow-origin": "*", "vary": "Origin" };
 
 export function safeProviderId(value) {
   return typeof value === "string" && PROVIDERS.has(value) ? value : null;
