@@ -309,6 +309,8 @@ refreshSharedLibrary();
 }
 
 function stopCurrent() {
+  if (activeEmbed) { activeEmbed.remove(); activeEmbed = null; }
+  video.hidden = false;
   if (hls) { hls.destroy(); hls = null; }
   video.pause();
   video.removeAttribute("src");
@@ -435,10 +437,95 @@ function loadDirect(url, selectedType) {
   say(mediaType.toUpperCase() + " đã được gắn trực tiếp vào player. Nhấn Phát.");
   showPlayButton();
 }
-form.addEventListener("submit", (event) => {
+let activeEmbed = null;
+async function resolvePageUrl(raw) {
+  const response = await fetch("/api/resolve", { method: "POST", headers: { "Content-Type": "application/json" }, credentials: "same-origin", body: JSON.stringify({ url: raw }) });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || !data.ok) throw new Error(data.error || ("Không phân tích được URL (HTTP " + response.status + ")."));
+  return data;
+}
+function showResolvedCandidates(result) {
+  let panel = $("resolved-candidates");
+  if (!panel) {
+    panel = document.createElement("section");
+    panel.id = "resolved-candidates";
+    panel.className = "direct-panel";
+    panel.setAttribute("aria-live", "polite");
+    const frame = video.parentElement;
+    frame.parentElement.insertBefore(panel, frame);
+  }
+  panel.replaceChildren();
+  const heading = document.createElement("strong");
+  heading.textContent = "TÌM THẤY " + result.candidates.length + " VIDEO / PLAYER · " + (result.title || "NGUỒN");
+  panel.append(heading);
+  for (const candidate of result.candidates) {
+    const row = document.createElement("div");
+    row.className = "saved-source";
+    const info = document.createElement("div");
+    const name = document.createElement("strong");
+    name.textContent = candidate.title || "Video";
+    const meta = document.createElement("small");
+    meta.textContent = candidate.kind === "embed" ? "PLAYER NHÚNG · " + new URL(candidate.url).hostname : candidate.mediaType.toUpperCase() + " · " + new URL(candidate.url).hostname;
+    info.append(name, meta);
+    const open = document.createElement("button");
+    open.type = "button";
+    open.textContent = "PHÁT";
+    open.addEventListener("click", () => {
+      titleInput.value = candidate.title || result.title || "";
+      if (candidate.kind === "embed") loadEmbeddedPlayer(candidate.url, result.pageUrl, candidate.title);
+      else loadDirect(parseMediaUrl(candidate.url), candidate.mediaType === "unknown" ? "auto" : candidate.mediaType);
+    });
+    row.append(info, open);
+    panel.append(row);
+  }
+}
+function loadEmbeddedPlayer(embedUrl, sourcePage, title) {
+  stopCurrent();
+  activeEmbed = document.createElement("iframe");
+  activeEmbed.src = embedUrl;
+  activeEmbed.title = title || "Video nhúng";
+  activeEmbed.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
+  activeEmbed.allowFullscreen = true;
+  activeEmbed.referrerPolicy = "strict-origin-when-cross-origin";
+  activeEmbed.loading = "eager";
+  activeEmbed.style.cssText = "width:100%;height:100%;min-height:240px;border:0;background:#000";
+  video.hidden = true;
+  video.parentElement.append(activeEmbed);
+  currentUrl = sourcePage;
+  currentType = "embed";
+  currentVideoId = "";
+  say("Đã mở player nhúng trong khung ClipViet. Nếu nguồn cấm iframe, trình duyệt sẽ không thể hiển thị.");
+  showPlayButton("PLAYER NHÚNG");
+  playButton.hidden = true;
+  importToSharedLibrary([{ url: sourcePage, title: title || "Trang video", type: "unknown" }])
+    .then(result => { currentVideoId = result.videoIds?.[0] || ""; refreshSharedLibrary(); })
+    .catch(error => say("Player nhúng đã mở nhưng chưa lưu được nguồn: " + error.message));
+}
+form.addEventListener("submit", async (event) => {
   event.preventDefault();
-  try { loadDirect(parseMediaUrl(input.value), typeInput.value); }
-  catch (error) { stopCurrent(); say(error.message); }
+  const raw = input.value.trim();
+  if (!raw) { say("Dán URL trang hoặc URL video trước."); return; }
+  stopCurrent();
+  const candidate = (() => { try { return new URL(raw); } catch { return null; } })();
+  if (!candidate || candidate.protocol !== "https:") { say("Chỉ hỗ trợ URL HTTPS."); return; }
+  const direct = /\\.(m3u8|mp4|m4v|webm)(?:$|[?#])/i.test(candidate.pathname);
+  if (direct) {
+    try { loadDirect(parseMediaUrl(raw), typeInput.value); }
+    catch (error) { say(error.message); }
+    return;
+  }
+  say("Đang phân tích trang nguồn và tìm video nhúng…");
+  try {
+    const result = await resolvePageUrl(raw);
+    if (!result.candidates?.length) { showResolvedCandidates(result); say(result.note || "Không tìm thấy video công khai trong trang này."); return; }
+    showResolvedCandidates(result);
+    say("Đã tìm thấy " + result.candidates.length + " nguồn video. Chọn PHÁT để mở trong khung player mặc định.");
+    if (result.candidates.length === 1) {
+      const item = result.candidates[0];
+      if (item.kind === "embed") loadEmbeddedPlayer(item.url, result.pageUrl, item.title);
+      else loadDirect(parseMediaUrl(item.url), item.mediaType === "unknown" ? typeInput.value : item.mediaType);
+    }
+  } catch (error) { say("Không phân tích được trang: " + error.message); }
 });
 playButton.addEventListener("click", async () => {
   if (!currentUrl) return;
