@@ -15,6 +15,7 @@ let hls = null;
 let currentUrl = "";
 let currentType = "";
 let recoveredMediaError = false;
+let recoveredNetworkError = false;
 
 function say(message) { status.textContent = message; }
 function safeStorageRead() {
@@ -92,6 +93,7 @@ function stopCurrent() {
   currentUrl = "";
   currentType = "";
   recoveredMediaError = false;
+  recoveredNetworkError = false;
   playButton.hidden = true;
 }
 function parseMediaUrl(raw) {
@@ -173,7 +175,8 @@ function loadDirect(url, selectedType) {
         return;
       }
       const message = describeHlsError(data);
-      if (data.type === window.Hls.ErrorTypes.NETWORK_ERROR && hls) {
+      if (data.type === window.Hls.ErrorTypes.NETWORK_ERROR && hls && !recoveredNetworkError) {
+        recoveredNetworkError = true;
         say(message + " Đang thử tải lại luồng một lần…");
         hls.startLoad();
         return;
