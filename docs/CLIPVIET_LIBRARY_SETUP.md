@@ -1,48 +1,48 @@
 # ClipViet shared library setup (Preview)
 
-The direct player has no user-facing API key, GitHub token, or admin-token field. Visitors use the player normally. The Pages Function writes to the private GitHub repository using a server-side credential that is never sent to browsers.
+## Storage decision
 
-## Server-side configuration
+The shared runtime library uses the existing Cloudflare Pages KV binding `UNIVERSAL_SOURCES`. This avoids GitHub API credentials entirely: visitors do not enter a key or token, and the Pages Function does not need a GitHub token.
 
-A private GitHub repository cannot accept anonymous writes. The Preview backend therefore needs one fine-grained GitHub credential stored as a Cloudflare secret. This is a one-time owner-side setup, not something visitors enter.
+The private `WebSandBox/clipviet-library` repository remains the versioned schema/documentation archive. It is **not** the live write database in this tokenless configuration. GitHub's private-repository API cannot accept anonymous writes; syncing every URL and playback event into that private repository would require a server-side GitHub credential. The live shared records are instead persisted in Cloudflare KV.
 
-Create a fine-grained personal access token scoped to **only** `WebSandBox/clipviet-library`:
-- Contents: Read and write
-- Metadata: Read-only
+## Required Preview binding
 
-Cloudflare Dashboard → Workers & Pages → `clipviet-live-preview` → Settings → Variables and Secrets → Preview:
+The Pages project must have the existing KV namespace binding:
+- Binding name: `UNIVERSAL_SOURCES`
+- Scope: Preview deployment for `clipviet-live-preview`
 
-| Name | Type | Value |
-|---|---|---|
-| `CLIPVIET_LIBRARY_GITHUB_TOKEN` | Secret | Fine-grained token described above |
-| `CLIPVIET_LIBRARY_BRANCH` | Plaintext | `main` |
+This binding is already used by `/api/sources`; reuse the same namespace. Library keys are isolated under `clipviet:library:` and do not overwrite source catalogue keys.
 
-The `UNIVERSAL_SOURCES` KV binding must also be available in Preview. It provides hashed-IP write rate limits; if it is absent, write requests fail closed with HTTP 503 rather than opening an unthrottled public write endpoint.
+No `CLIPVIET_LIBRARY_GITHUB_TOKEN`, admin token, user login, or browser API key is required.
 
-Do not add these settings to Production. Never place the GitHub credential in HTML, JavaScript, localStorage, or chat.
+## Runtime behavior
 
-## Use
+Open `/watch/direct.html` on the Preview hostname.
 
-Open `/watch/direct.html` on the Preview hostname. No login or token entry is required for visitors.
+- Single URL: saves a normalized video record to KV.
+- Batch: accepts up to 100 URLs, deduplicates them, writes video records and a batch record.
+- Playback: writes `play_requested`, actual `playing`, `paused`, `ended`, and `error` events to KV.
+- Shared read: catalogue and recent history are visible across devices using the same Preview hostname.
+- History events are retained without automatic expiration; monitor Cloudflare KV account quotas and usage.
 
-- Single URL: saves metadata to the shared repository when loaded into the player.
-- Batch: accepts up to 100 URLs and writes a batch record, new video records, and the catalogue update.
-- Playback: records `play_requested`, actual `playing`, `paused`, `ended`, and `error`.
-- Read: the shared catalogue and latest 50 playback events are readable across devices without a GitHub login.
+## Safety
 
-## Storage and safety
+- Same-origin POST only.
+- Rate limits use a SHA-256 digest of the connecting IP; raw IPs are not stored.
+- Import limit: 20 batches per IP per 10 minutes; playback events: 180 per IP per 10 minutes.
+- Up to 100 URLs per import and 1 MB request payload.
+- HTTPS only; rejects embedded credentials, IP-literal/local/private hosts, and token/signature-style query parameters.
+- Metadata and URL references only; media bytes are not uploaded.
+- The source server still controls playback through CORS, authorization, DRM, and hotlink rules.
 
-Only metadata and URL references are stored; media bytes are not uploaded. URLs must be HTTPS, without embedded credentials, IP-literal/private/local hosts, or token/signature-style query parameters. Sources still control playback through CORS, authorization, DRM and hotlink rules.
-
-GitHub is a metadata/event archive, not a high-throughput event database. Writes use a non-force Git ref update; if concurrent updates race, the API rejects the write instead of overwriting a newer catalogue. Retry after a conflict. Keep repository backups for recovery.
+KV is eventually consistent and does not provide transactional compare-and-swap. Concurrent requests can race on duplicate detection, so identical URLs may very briefly be duplicated in separate batch responses, although deterministic video keys converge to one record. KV is suitable for this low-volume Preview library, not a high-throughput event ledger. D1 would be the better next step if transactional deduplication or large-scale event analytics are required.
 
 ## Verification checklist
 
 - [ ] Preview deployment succeeds for the latest PR commit.
-- [ ] The GitHub secret and branch variable are present in Preview.
-- [ ] `UNIVERSAL_SOURCES` KV binding is available in Preview.
 - [ ] `GET /api/library` returns `ok: true`.
-- [ ] One URL import appears in `library/index.json`.
-- [ ] A real `playing` event appears under `library/history/YYYY/MM/`.
-- [ ] The same catalogue/history is visible from another device.
+- [ ] One URL import appears in KV and is visible on another device.
+- [ ] A real `playing` event appears in shared playback history.
 - [ ] A batch of 100 URLs saves and deduplicates correctly.
+- [ ] No browser or server GitHub credential is needed.
