@@ -1,6 +1,6 @@
 # ClipViet private EZVIZ camera connector (Preview scaffold)
 
-This is an isolated Cloudflare Worker for a **private, owner-authorized camera**. It is not a public video provider, catalog importer, or surveillance feed. The scaffold is disabled until the owner configures their own EZVIZ application, device, and Cloudflare Access policy.
+This is an isolated Cloudflare Worker for a **private, owner-authorized camera**. It is not a public video provider, catalog importer, or surveillance feed. The Preview Worker has been uploaded to Cloudflare with no secrets, device variables, Access audience, or allowed origins configured; the session route therefore remains fail-closed.
 
 ## Security model
 
@@ -36,4 +36,4 @@ The SDK must be initialized client-side only after the user opens the private ca
 
 ## Free-tier scope
 
-The Worker uses only standard Workers fetch/crypto APIs and no paid service or database binding. Confirm the current Cloudflare Free plan limits before deploying. No deployment is performed by this repository change.
+The Worker uses only standard Workers fetch/crypto APIs and no paid service or database binding. Confirm the current Cloudflare Free plan limits before deploying. Current Preview Worker: https://clipviet-ezuikit-private-camera-preview.huynhthuongg2505-f9b.workers.dev. The Cloudflare API confirms the script upload and workers.dev enablement; direct HTTP smoke testing was blocked in this execution environment, so live endpoint behavior is not yet independently verified. No Production hostname is attached.
