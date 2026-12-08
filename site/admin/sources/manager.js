@@ -57,8 +57,8 @@ $("source-form").addEventListener("submit",async event=>{
      if(scan.ok&&result.ok&&Array.isArray(result.candidates)&&result.candidates.length){
       let saved=0;
       for(const candidate of result.candidates){
-       if(candidate.kind!=="media")continue;
-       const add=await fetch("/api/sources",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url:candidate.url,title:candidate.title,authorized:true})});
+       
+       const add=await fetch("/api/sources",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({url:candidate.url,title:candidate.title,kind:candidate.kind,authorized:true})});
        if(add.ok){const added=await add.json();if(added.ok)saved++;}
       }
       discovered+=result.candidates.length;
