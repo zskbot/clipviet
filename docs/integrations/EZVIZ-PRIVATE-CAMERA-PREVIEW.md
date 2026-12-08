@@ -17,7 +17,7 @@ The maintained EZUIKit npm repository documents the `ezuikit-js` package and req
 - Server-side token exchange; app secret never leaves Worker.
 - `Cache-Control: no-store`; no D1 storage, token persistence, logs, catalog import, or public endpoints for camera content.
 - Only live preview is allowed. Recording, PTZ, audio talk, snapshots, and export are not implemented.
-- No Worker deployment or EZVIZ account/device configuration has been performed.
+- The isolated Preview Worker has been uploaded to Cloudflare and its workers.dev subdomain enabled. No EZVIZ secrets, device variables, Access audience, or allowed origins are configured, so the session endpoint remains fail-closed. Direct HTTP smoke testing could not be completed from this execution environment.
 
 ## Remaining activation requirements
 
@@ -37,4 +37,4 @@ The SDK requires the access token in the browser. This means an authorized brows
 
 ## Free-tier / deployment policy
 
-This scaffold uses standard Cloudflare Worker APIs without a database. It has not been deployed. Verify current Cloudflare Free plan limits and the EZVIZ account/API terms before activation. No Production deployment, DNS changes, or main-branch edits are part of this work.
+This scaffold uses standard Cloudflare Worker APIs without a database. It has not been deployed. Verify current Cloudflare Free plan limits and the EZVIZ account/API terms before activation. Preview Worker URL: https://clipviet-ezuikit-private-camera-preview.huynhthuongg2505-f9b.workers.dev. No Production hostname, DNS change, or main-branch edit is part of this work.
