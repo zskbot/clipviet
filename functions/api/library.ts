@@ -166,7 +166,7 @@ export const onRequestPost = async ({ request, env }: { request: Request; env: E
       const merged = [...fresh, ...(index.items || [])].slice(0, 10000);
       files.push({ path: "library/index.json", content: JSON.stringify({ ...index, schemaVersion: 1, updatedAt: now, total: merged.length, items: merged }, null, 2) });
       const commit = await commitFiles(env.CLIPVIET_LIBRARY_GITHUB_TOKEN, branch, files, "ClipViet: import " + fresh.length + " video URL(s)");
-      return json({ ok: true, batchId, commit, submitted: input.length, accepted: batchItems.length, saved: fresh.length, duplicates: batchItems.length - fresh.length, invalid, videoIds: batchItems.map(item => item.videoId), total: merged.length }, 201);
+      return json({ ok: true, batchId, commit, submitted: input.length, accepted: batchItems.length, saved: fresh.length, duplicates: batchItems.length - fresh.length, invalid, videoIds: batchItems.map(item => (index.items || []).find((old: any) => old.url === item.url)?.videoId || item.videoId), total: merged.length }, 201);
     }
     if (body?.action === "history") {
       const event = body.event || {};
