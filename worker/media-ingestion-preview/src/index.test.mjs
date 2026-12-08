@@ -15,7 +15,8 @@ test("video IDs are numeric and bounded", () => {
 });
 
 test("media URL must be HTTPS and match an exact approved host or subdomain", () => {
-  assert.equal(safeHttpsUrl("https://cdn.example.com/v.mp4", ["example.com"])?.hostname, "cdn.example.com");
+  assert.equal(safeHttpsUrl("https://cdn.example.com/v.mp4", ["cdn.example.com"])?.hostname, "cdn.example.com");
+  assert.equal(safeHttpsUrl("https://cdn.example.com/v.mp4", ["example.com"]), null);
   assert.equal(safeHttpsUrl("https://example.com.evil.test/v.mp4", ["example.com"]), null);
   assert.equal(safeHttpsUrl("http://cdn.example.com/v.mp4", ["example.com"]), null);
   assert.equal(safeHttpsUrl("https://127.0.0.1/v.mp4", ["127.0.0.1"]), null);
@@ -24,11 +25,11 @@ test("media URL must be HTTPS and match an exact approved host or subdomain", ()
 
 test("ingestion requires approved, unexpired, independent rights and verification flags", () => {
   const approved = {
-    status: "APPROVED", can_stream: 1, can_download: 1, can_store: 1,
+    status: "APPROVED", can_stream: 0, can_download: 1, can_store: 1,
     performer_age_verified: 1, performer_consent_verified: 1, distribution_rights_verified: 1,
     expires_at: new Date(Date.now() + 86400000).toISOString()
   };
-  assert.equal(rightsAllowIngest(approved), true);
+  assert.equal(rightsAllowIngest(approved), true, "download + storage rights do not require stream rights");
   assert.equal(rightsAllowIngest({ ...approved, can_download: 0 }), false);
   assert.equal(rightsAllowIngest({ ...approved, can_store: 0 }), false);
   assert.equal(rightsAllowIngest({ ...approved, performer_consent_verified: 0 }), false);
