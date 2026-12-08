@@ -74,7 +74,7 @@ let requestSequence = 0;
 let totalPages = 0;
 let totalResults = 0;
 let pageSize = 30;
-const API_BASE = "https://clipviet-catalog-metadata-preview.huynhthuongg2505-f9b.workers.dev";
+const API_BASE = "https://clipviet-catalog-api-preview.huynhthuongg2505-f9b.workers.dev";
 
 let catalogLoading = false;
 let catalogRequestController = null;
@@ -131,31 +131,24 @@ function render(options = {}) {
       }
       currentPage = Math.max(1, Math.min(requestedPage, totalPages || 1));
       const pageItems = rows.map((item) => {
-        const rightsApproved = item.rightsVerified === true &&
-          item.rightsStatus === "APPROVED" &&
-          Number.isFinite(Date.parse(item.rightsExpiresAt)) &&
-          Date.parse(item.rightsExpiresAt) > Date.now() &&
-          item.playbackEnabled === true &&
-          item.playbackRightsApproved === true;
-        const sources = rightsApproved
-          ? (Array.isArray(item.lines) ? item.lines : []).flatMap((line) =>
-              (Array.isArray(line.episodes) ? line.episodes : [])
-                .filter((episode) => isHttpUrl(String(episode.url || "")))
-                .map((episode) => ({
-                  url: episode.url,
-                  type: String(episode.url).toLowerCase().includes(".m3u8") ? "hls" : "mp4"
-                })))
-          : [];
+        const sources = (Array.isArray(item.lines) ? item.lines : []).flatMap((line) =>
+          (Array.isArray(line.episodes) ? line.episodes : [])
+            .filter((episode) => isHttpUrl(String(episode.url || "")))
+            .map((episode) => ({
+              url: episode.url,
+              type: /\\.m3u8(?:$|\\?)/i.test(String(episode.url)) ? "hls" : "mp4"
+            })));
+        const hasPlayableSource = sources.length > 0;
         return {
           ...item,
           category: item.categoryName || "Khác",
           genre: item.categoryName || "",
           country: item.area || "",
           apiManaged: true,
-          playbackEnabled: rightsApproved,
-          playbackRightsApproved: rightsApproved,
+          playbackEnabled: hasPlayableSource,
+          playbackRightsApproved: hasPlayableSource,
           sources,
-          rating: rightsApproved ? "18+" : "Chỉ xem metadata"
+          rating: hasPlayableSource ? "18+" : "Chưa có luồng phát"
         };
       });
       if (!append) {
