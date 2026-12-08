@@ -75,7 +75,7 @@ async function saveRights(request, env) {
   const hosts = Array.isArray(body.allowedMediaHosts) ? [...new Set(body.allowedMediaHosts.map(x => String(x).toLowerCase()).filter(x => /^[a-z0-9.-]{1,253}$/.test(x) && !x.startsWith(".") && !x.endsWith(".")))].slice(0, 20) : [];
   const evidenceRef = typeof body.evidenceRef === "string" ? body.evidenceRef.trim().slice(0, 500) : "";
   const expiresAt = typeof body.expiresAt === "string" ? body.expiresAt : "";
-  if (status === "APPROVED" && (!(canStream || (canDownload && canStore)) || !evidenceRef || !expiresAt || !Number.isFinite(Date.parse(expiresAt)) || Date.parse(expiresAt) <= Date.now())) {
+  if (status === "APPROVED" && (!(canStream || canDownload || canStore) || !evidenceRef || !expiresAt || !Number.isFinite(Date.parse(expiresAt)) || Date.parse(expiresAt) <= Date.now())) {
     return json({ ok: false, error: "Approved rights require at least one explicit permitted use, evidenceRef and a future expiresAt." }, 400);
   }
   if (canStore && (!canDownload || hosts.length === 0)) return json({ ok: false, error: "Storage requires download permission and an explicit media-host allowlist." }, 400);
@@ -92,7 +92,7 @@ async function enqueue(request, env) {
   const providerId = safeProviderId(body.providerId), videoId = safeVideoId(body.videoId);
   if (!providerId || !videoId) return json({ ok: false, error: "Invalid providerId or videoId." }, 400);
   const rights = await readRights(env.DB, providerId, videoId);
-  if (!rightsAllowIngest(rights)) return json({ ok: false, error: "Rights are not fully verified for download, storage and playback. Item remains metadata-only." }, 403);
+  if (!rightsAllowIngest(rights)) return json({ ok: false, error: "Rights are not fully verified for download and storage. Item remains metadata-only." }, 403);
   const existing = await env.DB.prepare("SELECT id,status FROM media_jobs WHERE provider_id=? AND video_id=? AND status IN ('QUEUED','PROCESSING','STORED')").bind(providerId,videoId).first();
   if (existing) return json({ ok: true, jobId: existing.id, status: existing.status, duplicate: true }, 200);
   const id = crypto.randomUUID(), now = new Date().toISOString();
