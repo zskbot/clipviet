@@ -11,7 +11,7 @@ Each provider/video pair has independent rights flags:
 - performer age, performer consent and distribution-rights verification are separate mandatory asset-level flags. Viewer age assurance is a separate playback-time control and must be enforced by the existing Playback/authentication service before any public media URL is issued.
 - evidence reference, allowed media host list and expiry are mandatory.
 
-Download/storage is possible only when all required flags are approved and unexpired. Streaming-only rights do not enqueue a download. Unknown or expired rights stay quarantined. Rights to view do not imply rights to copy or store.
+The three permissions are independent. Playback requires `can_stream`; R2 ingestion requires BOTH `can_download` and `can_store`, plus age, consent, distribution-rights verification and an unexpired license. A stream-only record remains playable only through the existing rights-gated Playback service and never enters the download queue. Download/storage permission does not automatically grant public playback. Unknown or expired rights stay quarantined.
 
 ## API
 
