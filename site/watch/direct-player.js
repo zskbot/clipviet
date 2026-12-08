@@ -514,3 +514,4 @@ if (batchInput) {
   });
 }
 renderBatchHistory();
+refreshSharedLibrary();
