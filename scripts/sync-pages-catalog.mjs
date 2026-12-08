@@ -32,7 +32,7 @@ const playerPage = await readFile("site/watch/source.html", "utf8");
 const playerSource = await readFile("site/watch/source-player.js", "utf8");
 const featuredPlayer = await readFile("site/player-controls.js", "utf8");
 new Script(playerSource, { filename: "site/watch/source-player.js" });
-new Script(featuredPlayer, { filename: "site/player-controls.js" });
+new Script(featuredPlayer.replace(/^export\\s+\\{[^}]+\\};?\\s*$/m, ""), { filename: "site/player-controls.js" });
 
 if (!playerSource.includes(CATALOG_API_BASE) ||
     !playerSource.includes("/api/providers/") ||
