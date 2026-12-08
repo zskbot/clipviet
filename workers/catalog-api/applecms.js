@@ -91,10 +91,10 @@ export function listProviders(env = {}) {
 function getProvider(id, env) {
   const configured = PROVIDERS.find(p => p.id === id && p.enabled);
   if (!configured) throw new ProviderError(String(id || ""), "Unknown or disabled provider", 404);
-  const raw = env?.[configured.envKey];
-  if (!raw) throw new ProviderError(configured.id, "Provider URL is not configured", 503);
   const rights = rightsRegistry(env?.VIDEO_PROVIDER_RIGHTS_JSON)[configured.id];
   if (!providerRightsValid(rights)) throw new ProviderError(configured.id, "Provider rights are pending review", 403);
+  const raw = env?.[configured.envKey];
+  if (!raw) throw new ProviderError(configured.id, "Provider URL is not configured", 503);
   let url;
   try { url = new URL(raw); } catch { throw new ProviderError(configured.id, "Provider URL is invalid", 503); }
   if (url.protocol !== "https:" || url.hostname.toLowerCase() !== configured.host || url.pathname !== "/api.php/provide/vod/" || url.username || url.password || url.search || url.hash) throw new ProviderError(configured.id, "Provider URL does not match the approved AppleCMS endpoint", 503);
