@@ -1,4 +1,7 @@
-interface Env { UNIVERSAL_SOURCES?: KVNamespace }
+interface Env {
+  UNIVERSAL_SOURCES?: KVNamespace;
+  UNIVERSAL_SOURCES_DB?: D1Database;
+}
 type VideoRecord = {
   schemaVersion: 1; videoId: string; url: string; host: string; title: string;
   mediaType: "hls" | "mp4" | "webm" | "unknown";
@@ -10,7 +13,7 @@ type PlaybackEvent = {
   player: "native-hls" | "hls-js" | "html5" | "unknown";
   result: "success" | "pending" | "failed"; errorCode?: string;
 };
-const PREFIX = "clipviet:library:";
+const PREFIX = "clipviet:library:rate:";
 const json = (data: unknown, status = 200) => Response.json(data, {
   status, headers: { "Cache-Control": "no-store", "X-Content-Type-Options": "nosniff" }
 });
@@ -45,47 +48,44 @@ async function digest(value: string): Promise<string> {
 async function rateLimit(request: Request, env: Env, limit: number): Promise<boolean> {
   if (!env.UNIVERSAL_SOURCES) return false;
   const ip = request.headers.get("CF-Connecting-IP") || "unknown";
-  const key = PREFIX + "rate:" + await digest(ip);
+  const key = PREFIX + await digest(ip);
   const current = Number(await env.UNIVERSAL_SOURCES.get(key) || "0");
   if (current >= limit) return false;
   await env.UNIVERSAL_SOURCES.put(key, String(current + 1), { expirationTtl: 600 });
   return true;
 }
-async function listValues<T>(env: Env, prefix: string, max = 10000): Promise<T[]> {
-  if (!env.UNIVERSAL_SOURCES) throw new Error("Shared KV storage is not configured.");
-  const names: string[] = [];
-  let cursor: string | undefined;
-  do {
-    const page = await env.UNIVERSAL_SOURCES.list({ prefix: PREFIX + prefix, limit: 1000, ...(cursor ? { cursor } : {}) });
-    names.push(...page.keys.map(key => key.name));
-    cursor = page.list_complete ? undefined : page.cursor;
-  } while (cursor && names.length < max);
-  const values: T[] = [];
-  for (let i = 0; i < names.length; i += 100) {
-    const batch = await Promise.all(names.slice(i, i + 100).map(name => env.UNIVERSAL_SOURCES!.get<T>(name, "json")));
-    values.push(...batch.filter((value): value is T => value !== null));
-  }
-  return values;
+function videoFromRow(row: any): VideoRecord {
+  return { schemaVersion: 1, videoId: row.video_id, url: row.url, host: row.host, title: row.title,
+    mediaType: row.media_type, createdAt: row.created_at, updatedAt: row.updated_at, sourceBatchId: row.source_batch_id };
+}
+function eventFromRow(row: any): PlaybackEvent {
+  return { schemaVersion: 1, eventId: row.event_id, videoId: row.video_id, occurredAt: row.occurred_at,
+    event: row.event, player: row.player, result: row.result, ...(row.error_code ? { errorCode: row.error_code } : {}) };
 }
 export const onRequestGet = async ({ request, env }: { request: Request; env: Env }) => {
-  if (!env.UNIVERSAL_SOURCES) return json({ ok: false, error: "Shared Preview KV storage is not configured." }, 503);
+  if (!env.UNIVERSAL_SOURCES_DB) return json({ ok: false, error: "Shared Preview D1 database is not bound." }, 503);
   try {
     const view = new URL(request.url).searchParams.get("view") || "catalog";
     if (view === "history") {
-      const items = await listValues<PlaybackEvent>(env, "event:", 10000);
-      items.sort((a, b) => b.occurredAt.localeCompare(a.occurredAt));
-      return json({ ok: true, total: items.length, items: items.slice(0, 50) });
+      const result = await env.UNIVERSAL_SOURCES_DB.prepare(
+        "SELECT event_id, video_id, occurred_at, event, player, result, error_code FROM clipviet_library_history ORDER BY occurred_at DESC LIMIT 50"
+      ).all();
+      const items = (result.results || []).map(eventFromRow);
+      return json({ ok: true, storage: "cloudflare-d1", total: items.length, items });
     }
-    const items = await listValues<VideoRecord>(env, "video:", 10000);
-    items.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-    return json({ ok: true, total: items.length, items: items.slice(0, 500) });
+    const result = await env.UNIVERSAL_SOURCES_DB.prepare(
+      "SELECT video_id, url, host, title, media_type, created_at, updated_at, source_batch_id FROM clipviet_library_videos ORDER BY created_at DESC LIMIT 500"
+    ).all();
+    const items = (result.results || []).map(videoFromRow);
+    const count = await env.UNIVERSAL_SOURCES_DB.prepare("SELECT COUNT(*) AS total FROM clipviet_library_videos").first<{ total: number }>();
+    return json({ ok: true, storage: "cloudflare-d1", total: count?.total || 0, items });
   } catch (error) {
     return json({ ok: false, error: error instanceof Error ? error.message : "Shared library read failed." }, 503);
   }
 };
 export const onRequestPost = async ({ request, env }: { request: Request; env: Env }) => {
   if (request.headers.get("Origin") !== new URL(request.url).origin) return json({ ok: false, error: "Same-origin request required." }, 403);
-  if (!env.UNIVERSAL_SOURCES) return json({ ok: false, error: "Shared Preview KV storage is not configured." }, 503);
+  if (!env.UNIVERSAL_SOURCES_DB || !env.UNIVERSAL_SOURCES) return json({ ok: false, error: "Preview D1/KV storage is not fully bound." }, 503);
   const length = Number(request.headers.get("Content-Length") || "0");
   if (length > 1_000_000) return json({ ok: false, error: "Request payload exceeds 1 MB." }, 413);
   let body: any;
@@ -96,43 +96,40 @@ export const onRequestPost = async ({ request, env }: { request: Request; env: E
       if (!await rateLimit(request, env, 20)) return json({ ok: false, error: "Import rate limit reached. Try again in 10 minutes." }, 429);
       const input = Array.isArray(body.items) ? body.items : [body];
       if (!input.length || input.length > 100) return json({ ok: false, error: "Import must contain 1–100 URLs." }, 400);
-      const batchId = "batch-" + crypto.randomUUID();
-      const candidates: Array<{ url: URL; title: string }> = [];
       const invalid: Array<{ index: number; error: string }> = [];
+      const byUrl = new Map<string, { url: URL; title: string }>();
       input.forEach((item: any, index: number) => {
         const url = safeUrl(item?.url);
         if (!url) { invalid.push({ index, error: "Unsafe or unsupported HTTPS URL." }); return; }
-        candidates.push({ url, title: titleFor(item?.title, url) });
+        if (!byUrl.has(url.href)) byUrl.set(url.href, { url, title: titleFor(item?.title, url) });
       });
-      if (!candidates.length) return json({ ok: false, error: "No valid URLs in batch.", invalid }, 400);
-      const seen = new Set<string>();
-      const unique = candidates.filter(item => {
-        if (seen.has(item.url.href)) return false;
-        seen.add(item.url.href);
-        return true;
-      });
+      if (!byUrl.size) return json({ ok: false, error: "No valid URLs in batch.", invalid }, 400);
+      const batchId = "batch-" + crypto.randomUUID();
       const records: VideoRecord[] = [];
-      let duplicates = candidates.length - unique.length;
-      for (const item of unique) {
+      for (const item of byUrl.values()) {
         const videoId = await digest(item.url.href);
-        const key = PREFIX + "video:" + videoId;
-        const existing = await env.UNIVERSAL_SOURCES.get<VideoRecord>(key, "json");
-        if (existing) { duplicates += 1; records.push(existing); continue; }
-        records.push({
-          schemaVersion: 1, videoId, url: item.url.href, host: item.url.hostname.toLowerCase(),
-          title: item.title, mediaType: mediaType(item.url), createdAt: now, updatedAt: now, sourceBatchId: batchId
-        });
+        records.push({ schemaVersion: 1, videoId, url: item.url.href, host: item.url.hostname.toLowerCase(),
+          title: item.title, mediaType: mediaType(item.url), createdAt: now, updatedAt: now, sourceBatchId: batchId });
       }
-      const fresh = records.filter(record => record.sourceBatchId === batchId);
-      await Promise.all(fresh.map(record => env.UNIVERSAL_SOURCES!.put(PREFIX + "video:" + record.videoId, JSON.stringify(record))));
-      const batch = {
-        schemaVersion: 1, batchId, createdAt: now, submitted: input.length,
-        accepted: records.length, saved: fresh.length, duplicateCount: duplicates,
-        videoIds: records.map(record => record.videoId), invalid
-      };
-      await env.UNIVERSAL_SOURCES.put(PREFIX + "batch:" + batchId, JSON.stringify(batch));
-      const total = await env.UNIVERSAL_SOURCES.list({ prefix: PREFIX + "video:", limit: 1000 });
-      return json({ ok: true, storage: "cloudflare-kv", batchId, submitted: input.length, accepted: records.length, saved: fresh.length, duplicates, invalid, videoIds: records.map(record => record.videoId), totalAtLeast: total.keys.length, durable: true }, 201);
+      const videoSql = "INSERT OR IGNORE INTO clipviet_library_videos (video_id,url,host,title,media_type,created_at,updated_at,source_batch_id) VALUES " +
+        records.map(() => "(?,?,?,?,?,?,?,?)").join(",");
+      const videoBindings = records.flatMap(item => [item.videoId, item.url, item.host, item.title, item.mediaType, item.createdAt, item.updatedAt, item.sourceBatchId]);
+      const existing = await env.UNIVERSAL_SOURCES_DB.prepare(
+        "SELECT video_id FROM clipviet_library_videos WHERE url IN (" + records.map(() => "?").join(",") + ")"
+      ).bind(...records.map(item => item.url)).all<{ video_id: string }>();
+      const existingIds = new Set((existing.results || []).map(row => row.video_id));
+      const savedEstimate = records.filter(item => !existingIds.has(item.videoId)).length;
+      const duplicateCount = input.length - records.length + (records.length - savedEstimate);
+      const batchInsert = env.UNIVERSAL_SOURCES_DB.prepare(
+        "INSERT INTO clipviet_library_batches (batch_id,created_at,submitted,accepted,saved,duplicate_count,invalid_json,video_ids_json) VALUES (?,?,?,?,?,?,?,?)"
+      ).bind(batchId, now, input.length, records.length, savedEstimate, duplicateCount, JSON.stringify(invalid), JSON.stringify(records.map(item => item.videoId)));
+      const videoInsert = env.UNIVERSAL_SOURCES_DB.prepare(videoSql).bind(...videoBindings);
+      const results = await env.UNIVERSAL_SOURCES_DB.batch([videoInsert, batchInsert]);
+      const saved = results[0]?.meta?.changes ?? savedEstimate;
+      const total = await env.UNIVERSAL_SOURCES_DB.prepare("SELECT COUNT(*) AS total FROM clipviet_library_videos").first<{ total: number }>();
+      return json({ ok: true, storage: "cloudflare-d1", batchId, submitted: input.length, accepted: records.length,
+        saved, duplicates: input.length - records.length + records.length - saved, invalid,
+        videoIds: records.map(item => item.videoId), total: total?.total || 0, durable: true }, 201);
     }
     if (body?.action === "history") {
       if (!await rateLimit(request, env, 180)) return json({ ok: false, error: "Playback event rate limit reached." }, 429);
@@ -140,16 +137,18 @@ export const onRequestPost = async ({ request, env }: { request: Request; env: E
       if (typeof event.videoId !== "string" || !/^[a-f0-9]{64}$/.test(event.videoId)) return json({ ok: false, error: "Valid videoId required." }, 400);
       const allowed = ["play_requested", "playing", "paused", "ended", "error"];
       if (!allowed.includes(event.event)) return json({ ok: false, error: "Unsupported playback event." }, 400);
-      const exists = await env.UNIVERSAL_SOURCES.get(PREFIX + "video:" + event.videoId);
-      if (!exists) return json({ ok: false, error: "Video is not in the shared library." }, 404);
+      const video = await env.UNIVERSAL_SOURCES_DB.prepare("SELECT video_id FROM clipviet_library_videos WHERE video_id = ?").bind(event.videoId).first();
+      if (!video) return json({ ok: false, error: "Video is not in the shared library." }, 404);
       const record: PlaybackEvent = {
         schemaVersion: 1, eventId: crypto.randomUUID(), videoId: event.videoId, occurredAt: now,
         event: event.event, player: ["native-hls", "hls-js", "html5", "unknown"].includes(event.player) ? event.player : "unknown",
         result: event.event === "playing" || event.event === "ended" ? "success" : event.event === "error" ? "failed" : "pending",
         ...(typeof event.errorCode === "string" ? { errorCode: event.errorCode.slice(0, 80) } : {})
       };
-      await env.UNIVERSAL_SOURCES.put(PREFIX + "event:" + record.eventId, JSON.stringify(record));
-      return json({ ok: true, storage: "cloudflare-kv", event: record, durable: true }, 201);
+      await env.UNIVERSAL_SOURCES_DB.prepare(
+        "INSERT INTO clipviet_library_history (event_id,video_id,occurred_at,event,player,result,error_code) VALUES (?,?,?,?,?,?,?)"
+      ).bind(record.eventId, record.videoId, record.occurredAt, record.event, record.player, record.result, record.errorCode || null).run();
+      return json({ ok: true, storage: "cloudflare-d1", event: record, durable: true }, 201);
     }
     return json({ ok: false, error: "Unknown library action." }, 400);
   } catch (error) {
