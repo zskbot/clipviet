@@ -17,7 +17,7 @@ test("shared library uses existing D1 and KV bindings, not GitHub credentials", 
 test("imports are bounded, HTTPS-only, and deduplicated by canonical URL", () => {
   assert.match(api, /input\.length > 100/);
   assert.match(api, /u\.protocol !== "https:"/);
-  assert.match(api, /UNIQUE/);
+  assert.match(migration, /url TEXT NOT NULL UNIQUE/);
   assert.match(api, /INSERT OR IGNORE INTO clipviet_library_videos/);
   assert.match(api, /Same-origin request required/);
 });
