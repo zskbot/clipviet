@@ -49,7 +49,7 @@ $("source-form").addEventListener("submit",async event=>{
   const resultMap=new Map(data.results.map(item=>[item.url,item]));
   let succeeded=0,failed=0;
   for(const row of rows){
-   const result=resultMap.get(row.url);
+   const result=resultMap.get(new URL(row.url).href);
    if(!result){failed++;row.set("error","✕ API không trả kết quả cho URL này.");continue;}
    if(result.ok){succeeded++;row.set("success",result.duplicate?"✓ ĐÃ TỒN TẠI":"✓ ĐÃ GHI NHẬN · "+String(result.source?.status||"unknown").toUpperCase());}
    else{failed++;row.set("error","✕ "+(result.code||"API_ERROR")+" · "+(result.error||"Không thể xử lý URL."));}
