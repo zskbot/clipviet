@@ -155,18 +155,26 @@ export const onRequestPost = async ({ request, env }: { request: Request; env: E
         batchItems.push({ schemaVersion: 1, videoId, url: url.href, host: url.hostname.toLowerCase(), title: titleFor(item?.title, url), mediaType: mediaType(url), createdAt: now, updatedAt: now, sourceBatchId: batchId });
       });
       if (!batchItems.length) return json({ ok: false, error: "No valid URLs in batch.", invalid }, 400);
+      const batchSeen = new Set<string>();
+      const uniqueItems = batchItems.filter(item => {
+        if (batchSeen.has(item.url)) return false;
+        batchSeen.add(item.url);
+        return true;
+      });
+      const duplicateInputCount = batchItems.length - uniqueItems.length;
       const index = await readFile<any>(env.CLIPVIET_LIBRARY_GITHUB_TOKEN, branch, "library/index.json", { schemaVersion: 1, total: 0, items: [] });
-      const existing = new Set((index.items || []).map((x: any) => x.url));
-      const fresh = batchItems.filter(x => !existing.has(x.url));
+      const existing = new Map((index.items || []).map((x: any) => [x.url, x.videoId]));
+      const fresh = uniqueItems.filter(x => !existing.has(x.url));
+      const duplicateCount = duplicateInputCount + uniqueItems.length - fresh.length;
       const files: Array<{ path: string; content: string }> = [{
         path: "library/batches/" + now.slice(0, 4) + "/" + now.slice(5, 7) + "/" + batchId + ".json",
-        content: JSON.stringify({ schemaVersion: 1, batchId, createdAt: now, submitted: input.length, accepted: batchItems.length, duplicateCount: batchItems.length - fresh.length, items: batchItems }, null, 2)
+        content: JSON.stringify({ schemaVersion: 1, batchId, createdAt: now, submitted: input.length, accepted: uniqueItems.length, duplicateCount, items: uniqueItems }, null, 2)
       }];
       for (const item of fresh) files.push({ path: "library/videos/" + item.videoId + ".json", content: JSON.stringify(item, null, 2) });
       const merged = [...fresh, ...(index.items || [])].slice(0, 10000);
       files.push({ path: "library/index.json", content: JSON.stringify({ ...index, schemaVersion: 1, updatedAt: now, total: merged.length, items: merged }, null, 2) });
       const commit = await commitFiles(env.CLIPVIET_LIBRARY_GITHUB_TOKEN, branch, files, "ClipViet: import " + fresh.length + " video URL(s)");
-      return json({ ok: true, batchId, commit, submitted: input.length, accepted: batchItems.length, saved: fresh.length, duplicates: batchItems.length - fresh.length, invalid, videoIds: batchItems.map(item => (index.items || []).find((old: any) => old.url === item.url)?.videoId || item.videoId), total: merged.length }, 201);
+      return json({ ok: true, batchId, commit, submitted: input.length, accepted: uniqueItems.length, saved: fresh.length, duplicates: duplicateCount, invalid, videoIds: uniqueItems.map(item => existing.get(item.url) || item.videoId), total: merged.length }, 201);
     }
     if (body?.action === "history") {
       const event = body.event || {};
