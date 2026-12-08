@@ -58,9 +58,9 @@ async function catalogVideo(env, providerId, videoId) {
 async function readRights(db, providerId, videoId) {
   return db.prepare("SELECT * FROM media_rights WHERE provider_id=? AND video_id=?").bind(providerId, videoId).first();
 }
-function rightsAllowIngest(rights) {
+export function rightsAllowIngest(rights) {
   if (!rights || rights.status !== "APPROVED" || rights.can_download !== 1 || rights.can_store !== 1 || rights.can_stream !== 1) return false;
-  if (rights.performer_age_verified !== 1 || rights.performer_consent_verified !== 1 || rights.legal_age_assurance_verified !== 1) return false;
+  if (rights.performer_age_verified !== 1 || rights.performer_consent_verified !== 1 || rights.distribution_rights_verified !== 1) return false;
   if (!rights.expires_at || Date.parse(rights.expires_at) <= Date.now()) return false;
   return true;
 }
@@ -70,22 +70,21 @@ async function saveRights(request, env) {
   if (!providerId || !videoId) return json({ ok: false, error: "Invalid providerId or videoId." }, 400);
   const status = body.status === "APPROVED" ? "APPROVED" : "QUARANTINED";
   const canStream = body.canStream === true, canDownload = body.canDownload === true, canStore = body.canStore === true;
-  const age = body.performerAgeVerified === true, consent = body.performerConsentVerified === true, assurance = body.legalAgeAssuranceVerified === true;
+  const age = body.performerAgeVerified === true, consent = body.performerConsentVerified === true, distribution = body.distributionRightsVerified === true;
   const hosts = Array.isArray(body.allowedMediaHosts) ? [...new Set(body.allowedMediaHosts.map(x => String(x).toLowerCase()).filter(x => /^[a-z0-9.-]{1,253}$/.test(x) && !x.startsWith(".") && !x.endsWith(".")))].slice(0, 20) : [];
   const evidenceRef = typeof body.evidenceRef === "string" ? body.evidenceRef.trim().slice(0, 500) : "";
   const expiresAt = typeof body.expiresAt === "string" ? body.expiresAt : "";
   if (status === "APPROVED" && (!canStream || !evidenceRef || !expiresAt || !Number.isFinite(Date.parse(expiresAt)) || Date.parse(expiresAt) <= Date.now())) {
     return json({ ok: false, error: "Approved rights require stream permission, evidenceRef and a future expiresAt." }, 400);
   }
-  if (canDownload && !canStore) return json({ ok: false, error: "Download permission cannot be enabled without storage permission." }, 400);
   if (canStore && (!canDownload || hosts.length === 0)) return json({ ok: false, error: "Storage requires download permission and an explicit media-host allowlist." }, 400);
   const now = new Date().toISOString();
   await env.DB.prepare(`INSERT INTO media_rights
-    (provider_id,video_id,status,can_stream,can_download,can_store,performer_age_verified,performer_consent_verified,legal_age_assurance_verified,allowed_hosts_json,evidence_ref,expires_at,updated_at)
+    (provider_id,video_id,status,can_stream,can_download,can_store,performer_age_verified,performer_consent_verified,distribution_rights_verified,allowed_hosts_json,evidence_ref,expires_at,updated_at)
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
-    ON CONFLICT(provider_id,video_id) DO UPDATE SET status=excluded.status,can_stream=excluded.can_stream,can_download=excluded.can_download,can_store=excluded.can_store,performer_age_verified=excluded.performer_age_verified,performer_consent_verified=excluded.performer_consent_verified,legal_age_assurance_verified=excluded.legal_age_assurance_verified,allowed_hosts_json=excluded.allowed_hosts_json,evidence_ref=excluded.evidence_ref,expires_at=excluded.expires_at,updated_at=excluded.updated_at`)
-    .bind(providerId,videoId,status,Number(canStream),Number(canDownload),Number(canStore),Number(age),Number(consent),Number(assurance),JSON.stringify(hosts),evidenceRef,expiresAt || null,now).run();
-  return json({ ok: true, providerId, videoId, status, ingestEligible: status === "APPROVED" && canStream && canDownload && canStore && age && consent && assurance && hosts.length > 0 });
+    ON CONFLICT(provider_id,video_id) DO UPDATE SET status=excluded.status,can_stream=excluded.can_stream,can_download=excluded.can_download,can_store=excluded.can_store,performer_age_verified=excluded.performer_age_verified,performer_consent_verified=excluded.performer_consent_verified,distribution_rights_verified=excluded.distribution_rights_verified,allowed_hosts_json=excluded.allowed_hosts_json,evidence_ref=excluded.evidence_ref,expires_at=excluded.expires_at,updated_at=excluded.updated_at`)
+    .bind(providerId,videoId,status,Number(canStream),Number(canDownload),Number(canStore),Number(age),Number(consent),Number(distribution),JSON.stringify(hosts),evidenceRef,expiresAt || null,now).run();
+  return json({ ok: true, providerId, videoId, status, ingestEligible: status === "APPROVED" && canStream && canDownload && canStore && age && consent && distribution && canDownload && canStore && hosts.length > 0 });
 }
 async function enqueue(request, env) {
   const body = await request.json();
