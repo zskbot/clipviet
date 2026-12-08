@@ -168,13 +168,17 @@ async function processOne(env) {
       await env.MEDIA_BUCKET.delete(key);
       throw new Error("MEDIA_CONTENT_LENGTH_MISMATCH");
     }
-    const latestRights = await readRights(env.DB,job.provider_id,job.video_id);
-    if (!rightsAllowIngest(latestRights)) {
+    const committedAt = new Date().toISOString();
+    const writes = await env.DB.batch([
+      env.DB.prepare("INSERT INTO media_objects (provider_id,video_id,object_key,size_bytes,content_type,etag,status,created_at) SELECT ?,?,?,?,?,?,'STORED',? WHERE EXISTS (SELECT 1 FROM media_rights WHERE provider_id=? AND video_id=? AND status='APPROVED' AND can_download=1 AND can_store=1 AND performer_age_verified=1 AND performer_consent_verified=1 AND distribution_rights_verified=1 AND expires_at>?)")
+        .bind(job.provider_id,job.video_id,key,length,type,object?.etag || null,committedAt,job.provider_id,job.video_id,committedAt),
+      env.DB.prepare("UPDATE media_jobs SET status='STORED',object_key=?,size_bytes=?,error_code=NULL,updated_at=? WHERE id=? AND EXISTS (SELECT 1 FROM media_objects WHERE object_key=?)")
+        .bind(key,length,committedAt,job.id,key)
+    ]);
+    if (!writes[0]?.meta || writes[0].meta.changes !== 1) {
       await env.MEDIA_BUCKET.delete(key);
       throw new Error("RIGHTS_REVOKED_DURING_INGESTION");
     }
-    await env.DB.prepare("INSERT INTO media_objects (provider_id,video_id,object_key,size_bytes,content_type,etag,status,created_at) VALUES (?,?,?,?,?,?,'STORED',?)").bind(job.provider_id,job.video_id,key,length,type,object?.etag || null,new Date().toISOString()).run();
-    await env.DB.prepare("UPDATE media_jobs SET status='STORED',object_key=?,size_bytes=?,error_code=NULL,updated_at=? WHERE id=?").bind(key,length,new Date().toISOString(),job.id).run();
     return { processed:true,jobId:job.id,status:"STORED",bytes:length };
   } catch(error) {
     const code = String(error?.message || "INGESTION_FAILED").slice(0,120);
