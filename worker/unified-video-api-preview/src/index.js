@@ -41,7 +41,7 @@ function upstreamBase(value, label) {
   return url;
 }
 
-async function relayJson(base, path, searchParams) {
+async function relayJson(base, path, searchParams, corsHeaders = {}) {
   const target = new URL(base.toString());
   target.pathname = base.pathname + path;
   if (searchParams) target.search = searchParams.toString();
@@ -61,7 +61,7 @@ async function relayJson(base, path, searchParams) {
   if (body.length > 2_000_000) return json({ ok: false, error: "Upstream response exceeds 2 MB." }, 502);
   return new Response(body, {
     status: response.status,
-    headers: { ...JSON_HEADERS, "content-type": type }
+    headers: { ...JSON_HEADERS, ...corsHeaders, "content-type": type }
   });
 }
 
@@ -96,13 +96,13 @@ async function handle(request, env) {
     const playback = upstreamBase(env.PLAYBACK_API_URL, "PLAYBACK_API");
 
     if (path === "/v1/providers") {
-      return relayJson(catalog, "/api/providers", null);
+      return relayJson(catalog, "/api/providers", null, corsHeaders);
     }
     if (path === "/v1/categories") {
       const params = new URLSearchParams();
       const sourceId = url.searchParams.get("sourceId");
       if (sourceId) params.set("sourceId", sourceId);
-      return relayJson(catalog, "/api/catalog/categories", params);
+      return relayJson(catalog, "/api/catalog/categories", params, corsHeaders);
     }
     if (path === "/v1/videos") {
       const params = new URLSearchParams();
@@ -110,12 +110,12 @@ async function handle(request, env) {
         const value = url.searchParams.get(key);
         if (value && value.length <= 200) params.set(key, value);
       }
-      return relayJson(catalog, "/api/catalog/videos", params);
+      return relayJson(catalog, "/api/catalog/videos", params, corsHeaders);
     }
 
     const detail = path.match(/^\/v1\/videos\/([a-z0-9-]{1,80})\/([a-zA-Z0-9_-]{1,120})$/);
     if (detail) {
-      return relayJson(catalog, "/api/providers/" + encodeURIComponent(detail[1]) + "/videos/" + encodeURIComponent(detail[2]), null);
+      return relayJson(catalog, "/api/providers/" + encodeURIComponent(detail[1]) + "/videos/" + encodeURIComponent(detail[2]), null, corsHeaders);
     }
 
     const play = path.match(/^\/v1\/videos\/([a-z0-9-]{1,80})\/([a-zA-Z0-9_-]{1,120})\/playback$/);
