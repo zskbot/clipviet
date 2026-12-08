@@ -14,7 +14,7 @@ test("video IDs are numeric and bounded", () => {
   assert.equal(safeVideoId(""), null);
 });
 
-test("media URL must be HTTPS and match an exact approved host or subdomain", () => {
+test("media URL must be HTTPS and match an exact approved host", () => {
   assert.equal(safeHttpsUrl("https://cdn.example.com/v.mp4", ["cdn.example.com"])?.hostname, "cdn.example.com");
   assert.equal(safeHttpsUrl("https://cdn.example.com/v.mp4", ["example.com"]), null);
   assert.equal(safeHttpsUrl("https://example.com.evil.test/v.mp4", ["example.com"]), null);
