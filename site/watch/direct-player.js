@@ -18,6 +18,58 @@ const batchProgressValue = $("batch-progress-value");
 const batchCount = $("batch-count");
 const batchResult = $("batch-result");
 const batchHistoryList = $("batch-history");
+const libraryTokenInput = $("library-admin-token");
+const sharedLibraryList = $("shared-library");
+const sharedPlaybackList = $("shared-playback-history");
+const LIBRARY_TOKEN_KEY = "clipviet.library.admin-token.session";
+let currentVideoId = "";
+let playbackState = "";
+if (libraryTokenInput) {
+  try { libraryTokenInput.value = sessionStorage.getItem(LIBRARY_TOKEN_KEY) || ""; } catch {}
+  libraryTokenInput.addEventListener("input", () => { try { sessionStorage.setItem(LIBRARY_TOKEN_KEY, libraryTokenInput.value.trim()); } catch {} });
+}
+function libraryToken() {
+  try { return (libraryTokenInput?.value || sessionStorage.getItem(LIBRARY_TOKEN_KEY) || "").trim(); } catch { return ""; }
+}
+async function libraryRequest(payload) {
+  const token = libraryToken();
+  if (!token) throw new Error("Chưa nhập mã quản trị thư viện.");
+  const response = await fetch("/api/library", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token }, body: JSON.stringify(payload), credentials: "same-origin" });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok || !data.ok) throw new Error(data.error || ("HTTP " + response.status));
+  return data;
+}
+async function importToSharedLibrary(items) { return libraryRequest({ action: "import", items }); }
+async function recordSharedPlayback(eventName, extra = {}) {
+  if (!currentVideoId || !libraryToken()) return;
+  try { await libraryRequest({ action: "history", event: { videoId: currentVideoId, event: eventName, player: currentType === "hls" ? (window.Hls?.isSupported() ? "hls-js" : "native-hls") : "html5", ...extra }}); }
+  catch (error) { if (eventName === "playing" || eventName === "error") say("Video đang chạy nhưng chưa đồng bộ được lịch sử: " + error.message); }
+}
+function renderSharedItems(container, items, emptyText, history = false) {
+  if (!container) return;
+  container.replaceChildren();
+  if (!items?.length) { const p = document.createElement("p"); p.className = "direct-note"; p.textContent = emptyText; container.append(p); return; }
+  for (const item of items.slice(0, 30)) {
+    const row = document.createElement("div"); row.className = "saved-source";
+    const details = document.createElement("div");
+    const name = document.createElement("strong"); name.textContent = history ? (item.event || "Playback") + " · " + item.videoId : (item.title || "Video");
+    const meta = document.createElement("small"); meta.textContent = history ? new Date(item.occurredAt || Date.now()).toLocaleString() + " · " + (item.result || "pending") : (item.mediaType || "unknown").toUpperCase() + " · " + item.host;
+    details.append(name, meta);
+    if (!history && item.url) { const open = document.createElement("button"); open.type = "button"; open.textContent = "MỞ"; open.addEventListener("click", () => { input.value = item.url; titleInput.value = item.title || ""; typeInput.value = item.mediaType === "hls" ? "hls" : item.mediaType === "webm" ? "webm" : item.mediaType === "mp4" ? "mp4" : "auto"; form.requestSubmit(); }); row.append(details, open); }
+    else row.append(details);
+    container.append(row);
+  }
+}
+async function refreshSharedLibrary() {
+  try {
+    const [cr, hr] = await Promise.all([fetch("/api/library", { cache: "no-store" }), fetch("/api/library?view=history", { cache: "no-store" })]);
+    const catalog = await cr.json(); const history = await hr.json();
+    if (!cr.ok || !catalog.ok) throw new Error(catalog.error || "Không tải được thư viện.");
+    renderSharedItems(sharedLibraryList, catalog.items, "Thư viện chung chưa có video.");
+    if (hr.ok && history.ok) renderSharedItems(sharedPlaybackList, history.items, "Chưa có sự kiện phát nào.", true);
+  } catch (error) { renderSharedItems(sharedLibraryList, [], "Thư viện chung chưa kết nối: " + error.message); }
+}
+
 const STORAGE_KEY = "clipviet.direct.sources.v1";
 const MAX_SAVED = 500;
 const HISTORY_KEY = "clipviet.direct.import-history.v1";
@@ -232,6 +284,15 @@ async function importBatch() {
     batchProgressValue.textContent = Math.round(((index + 1) / entries.length) * 100) + "%";
     await new Promise((resolve) => setTimeout(resolve, 18));
   }
+  let sharedSaved = 0;
+  if (accepted.length && libraryToken()) {
+    try {
+      const result = await importToSharedLibrary(accepted.map(item => ({ url: item.url, title: item.title, type: item.type })));
+      sharedSaved = result.saved || 0;
+      terminal("[repo] Shared library commit: " + result.commit + " · saved " + sharedSaved + " · duplicates " + result.duplicates, "ok");
+      refreshSharedLibrary();
+    } catch (error) { terminal("[repo:error] Shared repository write failed: " + error.message, "error"); }
+  } else if (accepted.length) terminal("[repo:warn] Missing admin token; URLs were not written to shared repository.", "warn");
   let persisted = 0;
   if (accepted.length) {
     const merged = [...accepted, ...existing.filter((old) => !accepted.some((item) => item.url === old.url))];
@@ -240,6 +301,7 @@ async function importBatch() {
       if (writeBatchHistory(history)) {
         renderSavedSources();
         renderBatchHistory();
+refreshSharedLibrary();
       } else {
         terminal("[warn] URL list saved, but import history could not be written.", "warn");
       }
@@ -248,7 +310,7 @@ async function importBatch() {
     }
   }
   batchProgressLabel.textContent = "HOÀN TẤT";
-  batchResult.textContent = "Lưu thành công " + persisted + "/" + entries.length + " URL · URL lỗi " + failed.length + " · chưa lưu được " + (accepted.length - persisted) + ". Khả năng phát chưa được xác nhận.";
+  batchResult.textContent = "Lưu cục bộ " + persisted + "/" + entries.length + " · lưu repo chung " + sharedSaved + "/" + accepted.length + " · URL lỗi " + failed.length + ". Khả năng phát chưa được xác nhận.";
   terminal("[done] Saved locally: " + persisted + " · invalid: " + failed.length + " · save failed: " + (accepted.length - persisted) + ".", persisted ? "ok" : "warn");
   terminal("[note] Import success means HTTPS URL validation + local save, not playback verification.", "warn");
   batchRunning = false;
@@ -306,6 +368,12 @@ function loadDirect(url, selectedType) {
   document.title = label + " — ClipViet";
   say("Đang kết nối nguồn " + mediaType.toUpperCase() + "…");
   saveCurrentSource(url, mediaType);
+  currentVideoId = ""; playbackState = "";
+  if (libraryToken()) {
+    importToSharedLibrary([{ url: url.href, title: titleInput.value.trim(), type: mediaType }])
+      .then(result => { currentVideoId = result.videoIds?.[0] || ""; say("Đã ghi URL vào thư viện chung. " + mediaType.toUpperCase() + " sẵn sàng phát."); refreshSharedLibrary(); })
+      .catch(error => say("URL đã nạp vào player nhưng CHƯA lưu repo chung: " + error.message));
+  } else say("Player đã nạp URL. Nhập mã quản trị để lưu URL và lịch sử vào thư viện chung.");
 
   if (mediaType === "hls" && video.canPlayType("application/vnd.apple.mpegurl")) {
     video.src = url.href;
@@ -388,7 +456,9 @@ playButton.addEventListener("click", async () => {
     say("Chưa thể phát: " + (error.message || "hãy nhấn Play trên video hoặc kiểm tra quyền nguồn/CORS."));
   }
 });
+video.addEventListener("play", () => { if (currentVideoId && playbackState !== "play_requested") { playbackState = "play_requested"; recordSharedPlayback("play_requested"); } });
 video.addEventListener("playing", () => {
+  if (currentVideoId && playbackState !== "playing") { playbackState = "playing"; recordSharedPlayback("playing"); }
   playButton.hidden = true;
   say("Đang phát " + currentType.toUpperCase() + " trực tiếp · " + (video.videoWidth ? video.videoWidth + "×" + video.videoHeight : "đang nhận hình ảnh"));
 });
@@ -399,6 +469,7 @@ video.addEventListener("loadedmetadata", () => {
 });
 video.addEventListener("error", () => {
   if (!currentUrl) return;
+  recordSharedPlayback("error", { errorCode: String(video.error?.code || "media_error") });
   const err = video.error;
   const messages = {
     1: "Tải media đã bị hủy.",
@@ -411,7 +482,8 @@ video.addEventListener("error", () => {
 });
 video.addEventListener("waiting", () => { if (currentUrl) say("Đang đệm dữ liệu từ nguồn…"); });
 video.addEventListener("stalled", () => { if (currentUrl) say("Nguồn tạm ngừng gửi dữ liệu. Kiểm tra mạng hoặc segment."); });
-video.addEventListener("ended", () => { if (currentUrl) showPlayButton("PHÁT LẠI ▶"); });
+video.addEventListener("pause", () => { if (currentUrl && !video.ended && playbackState === "playing") { playbackState = "paused"; recordSharedPlayback("paused"); } });
+video.addEventListener("ended", () => { if (currentUrl) { playbackState = "ended"; recordSharedPlayback("ended"); showPlayButton("PHÁT LẠI ▶"); } });
 $("clear-url").addEventListener("click", () => {
   stopCurrent();
   form.reset();
