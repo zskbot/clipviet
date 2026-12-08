@@ -19,7 +19,7 @@ export function safeHttpsUrl(raw, allowedHosts) {
   const host = url.hostname.toLowerCase();
   if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host === "localhost" || host.endsWith(".localhost")) return null;
   const allowed = Array.isArray(allowedHosts) ? allowedHosts : [];
-  if (!allowed.some(item => typeof item === "string" && (host === item.toLowerCase() || host.endsWith("." + item.toLowerCase()))) return null;
+  if (!allowed.some(item => typeof item === "string" && (host === item.toLowerCase() || host.endsWith("." + item.toLowerCase())))) return null;
   return url;
 }
 function json(data, status = 200) { return new Response(JSON.stringify(data), { status, headers: JSON_HEADERS }); }
