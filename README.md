@@ -1,3 +1,4 @@
+![image](https://github.com/user-attachments/assets/340c2fc5-a60d-4328-bcae-2366c8a68d70)
 # ClipViet.live — Video Streaming Platform
 
 ## GitHub Pages deployment (the only publishing target)
