@@ -18,6 +18,7 @@
 .direct-frame{position:relative;background:#000;border:1px solid #292a31;aspect-ratio:16/9;display:grid;place-items:center}
 .direct-frame video{width:100%;height:100%;max-height:75vh;background:#000}
 .direct-status{min-height:30px;color:#a8abb5;font-size:12px;line-height:1.7}
+.direct-save{display:grid;gap:5px;color:#c9cbd3;font-size:12px}.direct-save small{color:#858a96;font-size:10px;line-height:1.6}.direct-library{margin-top:28px;border-top:1px solid #30333d;padding-top:18px}.direct-saved-list{display:grid;gap:8px}.saved-source{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid #30333d;padding:10px;background:#0c0e14}.saved-source strong{display:block;color:#eee;font-size:12px;overflow-wrap:anywhere}.saved-source small{display:block;color:#858a96;font-size:10px;margin-top:4px}.saved-source button{min-height:36px;padding:0 10px;border:1px solid #424652;background:transparent;color:#eee;font-size:10px;border-radius:0}
 .direct-note{color:#818591;font-size:10px;line-height:1.7}
 .direct-play{position:absolute;z-index:2;left:50%;top:50%;transform:translate(-50%,-50%);min-height:48px;padding:0 20px;background:#ef3340;border:1px solid #fff;color:#fff;font-weight:900;letter-spacing:1px;border-radius:0}
 .direct-play[hidden]{display:none}
@@ -37,11 +38,13 @@
 <label for="media-title">TÊN VIDEO<input id="media-title" name="title" type="text" maxlength="160" placeholder="Video của tôi"></label>
 <label for="media-type">ĐỊNH DẠNG<select id="media-type" name="type"><option value="auto">Tự nhận dạng</option><option value="hls">HLS · M3U8</option><option value="mp4">MP4</option><option value="webm">WebM</option></select></label>
 </div>
+<label class="direct-save"><span><input id="save-source" type="checkbox" style="width:16px;min-height:16px;accent-color:#ef3340;vertical-align:middle"> Lưu URL này trên thiết bị</span><small>Chỉ lưu khi bạn chủ động chọn. URL có thể chứa token truy cập; dữ liệu nằm trong bộ nhớ trình duyệt trên thiết bị này.</small></label>
 <div class="direct-actions"><button type="submit">TẢI LUỒNG VIDEO ▶</button><button class="secondary" id="clear-url" type="button">XÓA</button></div>
 <p class="direct-note">Chỉ URL HTTPS trực tiếp. Trang playlist của website, link nhóm/kênh, trang đăng nhập hoặc link cần vượt DRM/paywall không phải URL media trực tiếp. HLS.js cần máy chủ nguồn cho phép CORS; Safari iPhone có thể dùng HLS native.</p>
 </form>
 <div class="direct-frame"><video id="direct-video" controls playsinline webkit-playsinline preload="metadata"></video><button id="direct-play" class="direct-play" type="button" hidden>PHÁT VIDEO ▶</button></div>
 <p id="direct-status" class="direct-status" role="status" aria-live="polite">Chưa có URL video.</p>
+<section class="direct-library" aria-labelledby="library-title"><h2 id="library-title" style="font-size:15px;letter-spacing:.4px">URL đã lưu trên thiết bị</h2><p class="direct-note">Danh sách chỉ nằm trong trình duyệt này; không đồng bộ lên máy chủ ClipViet.</p><div id="saved-sources" class="direct-saved-list"><p class="direct-note">Chưa có URL nào được lưu.</p></div></section>
 <div class="direct-actions"><button class="secondary" id="open-source" type="button">MỞ PLAYER NGUỒN</button></div>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1" defer></script>
