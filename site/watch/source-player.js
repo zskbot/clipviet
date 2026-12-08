@@ -1,5 +1,5 @@
 const params = new URLSearchParams(location.search);
-const PLAYBACK_API = "https://clipviet-playback-api-preview.huynhthuongg2505-f9b.workers.dev";
+const CATALOG_API = "https://clipviet-catalog-api-preview.huynhthuongg2505-f9b.workers.dev";
 const sourceId = params.get("sourceId");
 const vodId = params.get("vodId");
 const $ = (id) => document.getElementById(id);
@@ -20,11 +20,12 @@ const imageSettings = { ...imageDefaults };
 
 function say(message) { status.textContent = message; }
 
-function isPlaybackAuthorized(record) {
-  const expiry = Date.parse(record?.rightsExpiresAt || record?.licenseExpiresAt || "");
-  return record?.rightsVerified === true && record?.rightsStatus === "APPROVED" &&
-    Number.isFinite(expiry) && expiry > Date.now() &&
-    record?.playbackEnabled === true && record?.playbackRightsApproved === true;
+function isPlaybackAvailable(record) {
+  return Array.isArray(record?.lines) && record.lines.some((line) =>
+    Array.isArray(line.episodes) && line.episodes.some((episode) => {
+      try { const url = new URL(String(episode.url || "")); return url.protocol === "https:" && !url.username && !url.password; }
+      catch { return false; }
+    }));
 }
 
 function setResolution(width, height) {
@@ -114,7 +115,7 @@ function renderEpisodes() {
 function failed(message) {
   say(message + " Hãy thử đổi đường phát hoặc chọn tập khác.");
   const episode = currentEpisode();
-  if (isPlaybackAuthorized(data) && episode?.url) { $("external").hidden = false; $("external").href = episode.url; }
+  if (isPlaybackAvailable(data) && episode?.url) { $("external").hidden = false; $("external").href = episode.url; }
 }
 function applyQuality() {
   if (!hls) return;
@@ -122,7 +123,7 @@ function applyQuality() {
   else hls.currentLevel = Number(selectedQuality);
 }
 function play() {
-  if (!isPlaybackAuthorized(data)) { failed("Quyền phát chưa được xác minh, đã hết hạn hoặc chưa được cấp phép cho nội dung này."); return; }
+  if (!isPlaybackAvailable(data)) { failed("Nguồn chưa trả về đường phát video hợp lệ."); return; }
   const episode = currentEpisode();
   if (!episode || typeof episode.url !== "string") { failed("Không có URL phát hợp lệ."); return; }
   let mediaUrl;
@@ -207,13 +208,13 @@ function play() {
 }
 $("diagnostics").addEventListener("click", async () => {
   const button = $("diagnostics");
-  if (!isPlaybackAuthorized(data)) { say("Không thể kiểm tra media: quyền phát chưa được xác minh."); return; }
+  if (!isPlaybackAvailable(data)) { say("Không thể kiểm tra media: quyền phát chưa được xác minh."); return; }
   button.disabled = true;
   button.textContent = "ĐANG KIỂM TRA…";
   say("Đang kiểm tra MIME, CORS, HLS manifest và MP4 byte-range trên Preview…");
   try {
-    const endpoint = PLAYBACK_API + "/api/playback/providers/" + encodeURIComponent(sourceId) +
-      "/videos/" + encodeURIComponent(vodId) + "/diagnostics";
+    const endpoint = CATALOG_API + "/api/providers/" + encodeURIComponent(sourceId) +
+      "/videos/" + encodeURIComponent(vodId);
     const response = await fetch(endpoint, { cache: "no-store", headers: { Accept: "application/json" } });
     const payload = await response.json();
     if (!response.ok) throw new Error(payload.error || payload.code || ("HTTP " + response.status));
@@ -263,8 +264,8 @@ setImageFilter();
 
 const playNowButton = $("play-now");
 playNowButton?.addEventListener("click", async () => {
-  if (!isPlaybackAuthorized(data)) {
-    say("Quyền phát chưa được duyệt cho video này.");
+  if (!isPlaybackAvailable(data)) {
+    say("Nguồn chưa trả về đường phát video hợp lệ.");
     return;
   }
   if (!video.currentSrc && !video.src) {
@@ -297,8 +298,8 @@ video.addEventListener("ended", () => {
 (async () => {
   if (!sourceId || !vodId) { say("Thiếu sourceId hoặc vodId."); return; }
   try {
-    const apiBase = "https://clipviet-playback-api-preview.huynhthuongg2505-f9b.workers.dev";
-    const response = await fetch(apiBase + "/api/playback/providers/" + encodeURIComponent(sourceId) + "/videos/" + encodeURIComponent(vodId), {
+    const apiBase = CATALOG_API;
+    const response = await fetch(apiBase + "/api/providers/" + encodeURIComponent(sourceId) + "/videos/" + encodeURIComponent(vodId), {
       cache: "no-store",
       headers: { Accept: "application/json" }
     });
@@ -306,7 +307,7 @@ video.addEventListener("ended", () => {
     if (!response.ok) throw new Error(payload.error || ("Catalog API HTTP " + response.status));
     data = payload.data || null;
     if (!data) throw new Error("Video không còn tồn tại trên nguồn AppleCMS.");
-    if (!isPlaybackAuthorized(data)) throw new Error("Nguồn hiện chỉ cung cấp metadata hoặc chưa có hồ sơ quyền phát còn hiệu lực. ClipViet đã khóa phát.");
+    if (!isPlaybackAvailable(data)) throw new Error("Nguồn hiện chưa cung cấp URL HLS/MP4 có thể phát.");
     data.lines = (Array.isArray(data.lines) ? data.lines : []).map((line) => ({
       ...line,
       name: line.name || line.lineName || "Nguồn phát",
@@ -320,7 +321,7 @@ video.addEventListener("ended", () => {
       }).filter(Boolean)
     }));
     data.lines = data.lines.filter((line) => line.episodes.length > 0);
-    if (!data.lines.length) throw new Error("Không có đường phát HTTPS hợp lệ trong nội dung đã được cấp quyền.");
+    if (!data.lines.length) throw new Error("Không có đường phát HTTPS hợp lệ từ nguồn.");
     $("diagnostics").disabled = false;
     title.textContent = data.title;
     $("meta").textContent = [data.sourceName, data.year, data.area, data.categoryName, data.duration].filter(Boolean).join(" · ");
