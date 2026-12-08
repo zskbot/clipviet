@@ -208,28 +208,36 @@ function play() {
 }
 $("diagnostics").addEventListener("click", async () => {
   const button = $("diagnostics");
-  if (!isPlaybackAvailable(data)) { say("Không thể kiểm tra media: quyền phát chưa được xác minh."); return; }
+  const episode = currentEpisode();
+  if (!episode?.url) { say("Chưa có đường phát để kiểm tra."); return; }
   button.disabled = true;
   button.textContent = "ĐANG KIỂM TRA…";
-  say("Đang kiểm tra MIME, CORS, HLS manifest và MP4 byte-range trên Preview…");
   try {
-    const endpoint = CATALOG_API + "/api/providers/" + encodeURIComponent(sourceId) +
-      "/videos/" + encodeURIComponent(vodId);
-    const response = await fetch(endpoint, { cache: "no-store", headers: { Accept: "application/json" } });
-    const payload = await response.json();
-    if (!response.ok) throw new Error(payload.error || payload.code || ("HTTP " + response.status));
-    const results = Array.isArray(payload.data?.results) ? payload.data.results : [];
-    if (!results.length) { say("Nguồn đã qua quyền nhưng chưa trả URL HLS/MP4 hợp lệ để kiểm tra."); return; }
-    const summary = results.map(item => {
-      const checks = item.mediaType === "mp4"
-        ? ["MIME " + (item.mimeOk ? "OK" : "LỖI"), "CORS " + (item.corsOk ? "OK" : "LỖI"), "Range " + (item.rangeSupported ? "206 OK" : "LỖI")]
-        : ["MIME " + (item.mimeOk ? "OK" : "LỖI"), "CORS " + (item.corsOk ? "OK" : "LỖI"),
-          "Manifest " + (item.manifestOk ? "OK" : "LỖI"), "Segment " + (item.firstResourceReachable ? "OK" : "LỖI")];
-      return item.mediaType.toUpperCase() + ": " + (item.passed ? "ĐẠT" : "LỖI") + " · " + checks.join(" · ");
+    const mediaUrl = new URL(episode.url);
+    if (mediaUrl.protocol !== "https:" || mediaUrl.username || mediaUrl.password) throw new Error("URL nguồn không an toàn.");
+    const isHls = /\.m3u8(?:$|\?)/i.test(mediaUrl.href);
+    const response = await fetch(mediaUrl.href, {
+      cache: "no-store",
+      headers: isHls ? { Accept: "application/vnd.apple.mpegurl, application/x-mpegURL, */*" } : { Range: "bytes=0-0" }
     });
-    say("Kiểm tra Preview: " + payload.data.passed + "/" + payload.data.checked + " nguồn đạt. " + summary.join(" | "));
-  } catch (error) { say("Không thể kiểm tra media: " + (error.message || "lỗi kết nối hoặc quyền truy cập.")); }
-  finally { button.disabled = false; button.textContent = "KIỂM TRA HLS / MP4"; }
+    if (!response.ok && response.status !== 206) throw new Error("HTTP " + response.status);
+    if (isHls) {
+      const manifest = await response.text();
+      const firstSegment = manifest.split(/\r?\n/).map(line => line.trim()).find(line => line && !line.startsWith("#"));
+      if (!firstSegment) throw new Error("HLS manifest không có segment.");
+      const segmentUrl = new URL(firstSegment, mediaUrl).href;
+      const segmentResponse = await fetch(segmentUrl, { cache: "no-store", headers: { Range: "bytes=0-0" } });
+      if (!segmentResponse.ok && segmentResponse.status !== 206) throw new Error("Segment HTTP " + segmentResponse.status);
+      say("HLS manifest và segment đầu tiên truy cập được. Player phát trực tiếp từ nguồn.");
+    } else {
+      say("Nguồn MP4 trả HTTP " + response.status + ". Player phát trực tiếp từ nguồn.");
+    }
+  } catch (error) {
+    say("Không thể kiểm tra qua fetch: " + (error.message || "CORS hoặc nguồn từ chối request") + ". Safari native HLS vẫn có thể phát trực tiếp.");
+  } finally {
+    button.disabled = false;
+    button.textContent = "KIỂM TRA NGUỒN VIDEO";
+  }
 });
 
 $("quality").addEventListener("change", () => {
