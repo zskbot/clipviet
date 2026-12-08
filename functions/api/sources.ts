@@ -32,16 +32,23 @@ function classify(u:URL){
   return {kind:"embed",connector:"dailymotion",status:"ready",playbackMode:"unified",embedUrl:"https://www.dailymotion.com/embed/video/"+id};
  }
  if(h==="t.me"||h==="telegram.me"){
-  const parts=u.pathname.split("/").filter(Boolean);
-  const privateInvite=parts[0]?.startsWith("+")||parts[0]?.startsWith("joinchat");
+  const parts=u.pathname.split("/").filter(Boolean),privateInvite=parts[0]?.startsWith("+")||parts[0]?.startsWith("joinchat");
   return {kind:"telegram",connector:"telegram-bot",status:"authorization_required",playbackMode:"unified",privateInvite};
  }
- return {kind:"webpage",connector:"platform-adapter",status:"connector_required",playbackMode:"unified"};
+ let kind="webpage";
+ if(/\.(json|xml|php)$/.test(p)||/\/api(?:\/|$)/.test(p))kind="api-endpoint";
+ else if(/(list|category|categories|movie-category|the-loai|all)(?:[-_/]|$)/.test(p))kind="category-page";
+ else if(/(channel|channels|user|profile)(?:[-_/]|$)/.test(p))kind="channel-page";
+ else if(/(playlist|collection|series|episodes)(?:[-_/]|$)/.test(p))kind="playlist-page";
+ else if(/(watch|video|clip|movie|vod|detail)(?:[-_/]|$)/.test(p))kind="video-page";
+ return {kind,connector:"universal-resolver",status:"scan_ready",playbackMode:"unified"};
 }
 async function list(env:Env):Promise<Source[]>{if(!env.UNIVERSAL_SOURCES)return [];return await env.UNIVERSAL_SOURCES.get("sources:index","json") as Source[]||[];}
 export const onRequestGet=async({env}:{env:Env})=>{
  if(!env.UNIVERSAL_SOURCES)return json({ok:false,error:"Preview source storage is not configured."},503);
- const sources=await list(env);const safeItems=sources.map(({url,embedUrl,...item})=>item);return json({ok:true,total:sources.length,ready:sources.filter(x=>x.status==="ready").length,items:safeItems});
+ const sources=await list(env),items=sources.map(({url,embedUrl,...item})=>item);
+ const ready=sources.filter(x=>x.status==="ready"||x.status==="scan_ready").length;
+ return json({ok:true,total:sources.length,ready,items});
 };
 export const onRequestPost=async({request,env}:{request:Request;env:Env})=>{
  if(!env.UNIVERSAL_SOURCES)return json({ok:false,error:"Preview source storage is not configured."},503);
@@ -52,7 +59,7 @@ export const onRequestPost=async({request,env}:{request:Request;env:Env})=>{
  const resolution=classify(url),sources=await list(env),existing=sources.find(s=>s.url===url.href);
  if(existing)return json({ok:true,duplicate:true,source:existing});
  if(sources.length>=250)return json({ok:false,error:"Preview source limit reached (250)."},429);
- const source:Source={id:crypto.randomUUID(),url:url.href,host:url.hostname.toLowerCase(),title:typeof body.title==="string"?body.title.trim().slice(0,120):url.hostname,...resolution,createdAt:new Date().toISOString()};
+ const source:Source={id:crypto.randomUUID(),url:url.href,host:url.hostname.toLowerCase(),title:typeof body.title==="string"?body.title.trim().slice(0,120):url.pathname.split("/").filter(Boolean).pop()||url.hostname,...resolution,createdAt:new Date().toISOString()};
  const next=[source,...sources];await env.UNIVERSAL_SOURCES.put("sources:index",JSON.stringify(next));
  return json({ok:true,source,total:next.length},201);
 };
