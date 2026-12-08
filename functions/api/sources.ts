@@ -41,7 +41,7 @@ function classify(u:URL){
 async function list(env:Env):Promise<Source[]>{if(!env.UNIVERSAL_SOURCES)return [];return await env.UNIVERSAL_SOURCES.get("sources:index","json") as Source[]||[];}
 export const onRequestGet=async({env}:{env:Env})=>{
  if(!env.UNIVERSAL_SOURCES)return json({ok:false,error:"Preview source storage is not configured."},503);
- const sources=await list(env);return json({ok:true,total:sources.length,ready:sources.filter(x=>x.status==="ready").length,items:sources});
+ const sources=await list(env);const safeItems=sources.map(({url,embedUrl,...item})=>item);return json({ok:true,total:sources.length,ready:sources.filter(x=>x.status==="ready").length,items:safeItems});
 };
 export const onRequestPost=async({request,env}:{request:Request;env:Env})=>{
  if(!env.UNIVERSAL_SOURCES)return json({ok:false,error:"Preview source storage is not configured."},503);
