@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#08090d">
+<title>Phát URL trực tiếp — ClipViet</title>
+<link rel="stylesheet" href="../styles.css">
+<style>
+.direct-page{max-width:1100px;margin:auto;padding:28px 16px 64px}
+.direct-panel{display:grid;gap:12px;padding:18px;border:1px solid #30333d;background:#0c0e14;margin:18px 0}
+.direct-panel label{display:grid;gap:7px;color:#c9cbd3;font-size:11px;letter-spacing:.5px}
+.direct-panel input,.direct-panel select{width:100%;min-height:44px;padding:0 12px;border:1px solid #3a3e49;background:#151821;color:#fff;border-radius:0;font:inherit}
+.direct-row{display:grid;grid-template-columns:minmax(0,1fr) 170px;gap:10px}
+.direct-actions{display:flex;gap:8px;flex-wrap:wrap}
+.direct-actions button{min-height:44px;padding:0 16px;border:1px solid #ef3340;background:#ef3340;color:white;font-size:10px;font-weight:900;letter-spacing:1px;border-radius:0}
+.direct-actions button.secondary{background:transparent;border-color:#424652}
+.direct-frame{position:relative;background:#000;border:1px solid #292a31;aspect-ratio:16/9;display:grid;place-items:center}
+.direct-frame video{width:100%;height:100%;max-height:75vh;background:#000}
+.direct-status{min-height:30px;color:#a8abb5;font-size:12px;line-height:1.7}
+.direct-note{color:#818591;font-size:10px;line-height:1.7}
+.direct-play{position:absolute;z-index:2;left:50%;top:50%;transform:translate(-50%,-50%);min-height:48px;padding:0 20px;background:#ef3340;border:1px solid #fff;color:#fff;font-weight:900;letter-spacing:1px;border-radius:0}
+.direct-play[hidden]{display:none}
+@media(max-width:650px){.direct-row{grid-template-columns:1fr}.direct-panel{padding:12px}.direct-actions button{flex:1}}
+</style>
+</head>
+<body>
+<header class="topbar"><a class="brand" href="../browse/"><span>Clip<span class="brand-accent">Viet</span><small>.live</small></span></a><nav><a href="../">Trang chủ</a><a href="../browse/">Khám phá</a><a href="./source.html">Player nguồn</a></nav></header>
+<main class="direct-page">
+<p class="eyebrow">CLIPVIET / DIRECT URL PLAYER</p>
+<h1 style="font-size:clamp(24px,5vw,42px);letter-spacing:-1.2px">Phát video bằng URL trực tiếp</h1>
+<p style="color:#999;font-size:12px;line-height:1.8">Dán đường dẫn media HLS, MP4 hoặc WebM mà bạn sở hữu hoặc được phép phát. Player phát trực tiếp từ máy chủ nguồn, không tải video về ClipViet và không đi qua proxy.</p>
+<form id="direct-form" class="direct-panel">
+<label for="media-url">URL VIDEO HTTPS</label>
+<input id="media-url" name="url" type="url" inputmode="url" autocomplete="url" placeholder="https://example.com/video.m3u8" required>
+<div class="direct-row">
+<label for="media-title">TÊN VIDEO<input id="media-title" name="title" type="text" maxlength="160" placeholder="Video của tôi"></label>
+<label for="media-type">ĐỊNH DẠNG<select id="media-type" name="type"><option value="auto">Tự nhận dạng</option><option value="hls">HLS · M3U8</option><option value="mp4">MP4</option><option value="webm">WebM</option></select></label>
+</div>
+<div class="direct-actions"><button type="submit">TẢI LUỒNG VIDEO ▶</button><button class="secondary" id="clear-url" type="button">XÓA</button></div>
+<p class="direct-note">Chỉ URL HTTPS trực tiếp. Trang playlist của website, link nhóm/kênh, trang đăng nhập hoặc link cần vượt DRM/paywall không phải URL media trực tiếp. HLS.js cần máy chủ nguồn cho phép CORS; Safari iPhone có thể dùng HLS native.</p>
+</form>
+<div class="direct-frame"><video id="direct-video" controls playsinline webkit-playsinline preload="metadata"></video><button id="direct-play" class="direct-play" type="button" hidden>PHÁT VIDEO ▶</button></div>
+<p id="direct-status" class="direct-status" role="status" aria-live="polite">Chưa có URL video.</p>
+<div class="direct-actions"><button class="secondary" id="open-source" type="button">MỞ PLAYER NGUỒN</button></div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1" defer></script>
+<script type="module" src="./direct-player.js"></script>
+</body>
+</html>
