@@ -19,6 +19,8 @@ test("imports are bounded, HTTPS-only, and deduplicated by canonical URL", () =>
   assert.match(api, /u\.protocol !== "https:"/);
   assert.match(migration, /url TEXT NOT NULL UNIQUE/);
   assert.match(api, /INSERT OR IGNORE INTO clipviet_library_videos/);
+  assert.match(api, /offset \+= 10/);
+  assert.match(api, /UNIVERSAL_SOURCES_DB\.batch\(statements\)/);
   assert.match(api, /Same-origin request required/);
 });
 
