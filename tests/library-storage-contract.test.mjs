@@ -37,6 +37,8 @@ test("playback history only marks actual playing as successful", () => {
   assert.match(api, /INSERT INTO clipviet_library_history/);
   assert.match(page, /video\.addEventListener\("playing"/);
   assert.match(page, /recordSharedPlayback\("playing"\)/);
+  assert.match(page, /pendingPlaybackEvents\.push/);
+  assert.match(page, /pendingPlaybackEvents\.splice\(0\)/);
 });
 
 test("player uses the shared API without asking visitors for credentials", () => {
