@@ -18,30 +18,19 @@ const batchProgressValue = $("batch-progress-value");
 const batchCount = $("batch-count");
 const batchResult = $("batch-result");
 const batchHistoryList = $("batch-history");
-const libraryTokenInput = $("library-admin-token");
 const sharedLibraryList = $("shared-library");
 const sharedPlaybackList = $("shared-playback-history");
-const LIBRARY_TOKEN_KEY = "clipviet.library.admin-token.session";
 let currentVideoId = "";
 let playbackState = "";
-if (libraryTokenInput) {
-  try { libraryTokenInput.value = sessionStorage.getItem(LIBRARY_TOKEN_KEY) || ""; } catch {}
-  libraryTokenInput.addEventListener("input", () => { try { sessionStorage.setItem(LIBRARY_TOKEN_KEY, libraryTokenInput.value.trim()); } catch {} });
-}
-function libraryToken() {
-  try { return (libraryTokenInput?.value || sessionStorage.getItem(LIBRARY_TOKEN_KEY) || "").trim(); } catch { return ""; }
-}
 async function libraryRequest(payload) {
-  const token = libraryToken();
-  if (!token) throw new Error("Chưa nhập mã quản trị thư viện.");
-  const response = await fetch("/api/library", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + token }, body: JSON.stringify(payload), credentials: "same-origin" });
+  const response = await fetch("/api/library", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload), credentials: "same-origin" });
   const data = await response.json().catch(() => ({}));
   if (!response.ok || !data.ok) throw new Error(data.error || ("HTTP " + response.status));
   return data;
 }
 async function importToSharedLibrary(items) { return libraryRequest({ action: "import", items }); }
 async function recordSharedPlayback(eventName, extra = {}) {
-  if (!currentVideoId || !libraryToken()) return;
+  if (!currentVideoId) return;
   try { await libraryRequest({ action: "history", event: { videoId: currentVideoId, event: eventName, player: currentType === "hls" ? (window.Hls?.isSupported() ? "hls-js" : "native-hls") : "html5", ...extra }}); }
   catch (error) { if (eventName === "playing" || eventName === "error") say("Video đang chạy nhưng chưa đồng bộ được lịch sử: " + error.message); }
 }
@@ -285,14 +274,14 @@ async function importBatch() {
     await new Promise((resolve) => setTimeout(resolve, 18));
   }
   let sharedSaved = 0;
-  if (accepted.length && libraryToken()) {
+  if (accepted.length) {
     try {
       const result = await importToSharedLibrary(accepted.map(item => ({ url: item.url, title: item.title, type: item.type })));
       sharedSaved = result.saved || 0;
       terminal("[repo] Shared library commit: " + result.commit + " · saved " + sharedSaved + " · duplicates " + result.duplicates, "ok");
       refreshSharedLibrary();
     } catch (error) { terminal("[repo:error] Shared repository write failed: " + error.message, "error"); }
-  } else if (accepted.length) terminal("[repo:warn] Missing admin token; URLs were not written to shared repository.", "warn");
+  }
   let persisted = 0;
   if (accepted.length) {
     const merged = [...accepted, ...existing.filter((old) => !accepted.some((item) => item.url === old.url))];
@@ -369,11 +358,11 @@ function loadDirect(url, selectedType) {
   say("Đang kết nối nguồn " + mediaType.toUpperCase() + "…");
   saveCurrentSource(url, mediaType);
   currentVideoId = ""; playbackState = "";
-  if (libraryToken()) {
+  {
     importToSharedLibrary([{ url: url.href, title: titleInput.value.trim(), type: mediaType }])
       .then(result => { currentVideoId = result.videoIds?.[0] || ""; say("Đã ghi URL vào thư viện chung. " + mediaType.toUpperCase() + " sẵn sàng phát."); if (!video.paused && currentVideoId) { playbackState = "playing"; recordSharedPlayback("play_requested"); recordSharedPlayback("playing"); } refreshSharedLibrary(); })
       .catch(error => say("URL đã nạp vào player nhưng CHƯA lưu repo chung: " + error.message));
-  } else say("Player đã nạp URL. Nhập mã quản trị để lưu URL và lịch sử vào thư viện chung.");
+  }
 
   if (mediaType === "hls" && video.canPlayType("application/vnd.apple.mpegurl")) {
     video.src = url.href;
