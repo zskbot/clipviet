@@ -371,7 +371,7 @@ function loadDirect(url, selectedType) {
   currentVideoId = ""; playbackState = "";
   if (libraryToken()) {
     importToSharedLibrary([{ url: url.href, title: titleInput.value.trim(), type: mediaType }])
-      .then(result => { currentVideoId = result.videoIds?.[0] || ""; say("Đã ghi URL vào thư viện chung. " + mediaType.toUpperCase() + " sẵn sàng phát."); refreshSharedLibrary(); })
+      .then(result => { currentVideoId = result.videoIds?.[0] || ""; say("Đã ghi URL vào thư viện chung. " + mediaType.toUpperCase() + " sẵn sàng phát."); if (!video.paused && currentVideoId) { playbackState = "playing"; recordSharedPlayback("play_requested"); recordSharedPlayback("playing"); } refreshSharedLibrary(); })
       .catch(error => say("URL đã nạp vào player nhưng CHƯA lưu repo chung: " + error.message));
   } else say("Player đã nạp URL. Nhập mã quản trị để lưu URL và lịch sử vào thư viện chung.");
 
@@ -500,6 +500,7 @@ if (batchInput) {
     batchCount.style.color = count > 100 ? "#ff8585" : "#eee";
   });
   batchConfirm.addEventListener("click", importBatch);
+  $("refresh-shared-library")?.addEventListener("click", refreshSharedLibrary);
   $("batch-clear").addEventListener("click", () => {
     if (batchRunning) return;
     batchInput.value = "";
