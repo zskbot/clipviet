@@ -136,7 +136,7 @@ function render(options = {}) {
             .filter((episode) => isHttpUrl(String(episode.url || "")))
             .map((episode) => ({
               url: episode.url,
-              type: /\\.m3u8(?:$|\\?)/i.test(String(episode.url)) ? "hls" : "mp4"
+              type: /\.m3u8(?:$|\?)/i.test(String(episode.url)) ? "hls" : "mp4"
             })));
         const hasPlayableSource = sources.length > 0;
         return {
