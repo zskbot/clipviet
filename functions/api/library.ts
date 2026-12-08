@@ -148,7 +148,7 @@ export const onRequestPost = async ({ request, env }: { request: Request; env: E
         result: event.event === "playing" || event.event === "ended" ? "success" : event.event === "error" ? "failed" : "pending",
         ...(typeof event.errorCode === "string" ? { errorCode: event.errorCode.slice(0, 80) } : {})
       };
-      await env.UNIVERSAL_SOURCES.put(PREFIX + "event:" + record.eventId, JSON.stringify(record), { expirationTtl: 60 * 60 * 24 * 365 });
+      await env.UNIVERSAL_SOURCES.put(PREFIX + "event:" + record.eventId, JSON.stringify(record));
       return json({ ok: true, storage: "cloudflare-kv", event: record, durable: true }, 201);
     }
     return json({ ok: false, error: "Unknown library action." }, 400);
