@@ -159,9 +159,9 @@ function extractMarkdownEntries(source) {
       for (const match of markdown) entries.push({ title: match[1].trim(), rawUrl: match[2] });
       continue;
     }
-    const angle = line.match(/^<?(https:\/\/[^\s>]+)>?$/i);
+    const angle = line.match(/^<?([a-z][a-z0-9+.-]*:\/\/[^\s>]+)>?$/i);
     if (angle) { entries.push({ title: "", rawUrl: angle[1] }); continue; }
-    const matches = line.match(/https:\/\/[^\s<>)\]]+/gi) || [];
+    const matches = line.match(/[a-z][a-z0-9+.-]*:\/\/[^\s<>)\]]+/gi) || [];
     for (const match of matches) {
       const rawUrl = match.replace(/[.,;!?]+$/, "");
       if (rawUrl) entries.push({ title: "", rawUrl });
