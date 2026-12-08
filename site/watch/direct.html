@@ -20,6 +20,11 @@
 .direct-status{min-height:30px;color:#a8abb5;font-size:12px;line-height:1.7}
 .direct-save{display:grid;gap:5px;color:#c9cbd3;font-size:12px}.direct-save small{color:#858a96;font-size:10px;line-height:1.6}.direct-library{margin-top:28px;border-top:1px solid #30333d;padding-top:18px}.direct-saved-list{display:grid;gap:8px}.saved-source{display:flex;align-items:center;justify-content:space-between;gap:12px;border:1px solid #30333d;padding:10px;background:#0c0e14}.saved-source strong{display:block;color:#eee;font-size:12px;overflow-wrap:anywhere}.saved-source small{display:block;color:#858a96;font-size:10px;margin-top:4px}.saved-source button{min-height:36px;padding:0 10px;border:1px solid #424652;background:transparent;color:#eee;font-size:10px;border-radius:0}
 .direct-note{color:#818591;font-size:10px;line-height:1.7}
+.batch-count{display:grid;align-content:center;gap:5px;color:#eee;font:12px ui-monospace,monospace}.batch-count small{color:#858a96;font:10px Arial,sans-serif}
+.batch-progress-wrap{display:grid;gap:7px}.batch-progress-label{display:flex;justify-content:space-between;color:#b8bdc8;font:10px ui-monospace,monospace;letter-spacing:.5px}
+#batch-progress{width:100%;height:8px;appearance:none;border:0;background:#252934}#batch-progress::-webkit-progress-bar{background:#252934}#batch-progress::-webkit-progress-value{background:#ef3340}#batch-progress::-moz-progress-bar{background:#ef3340}
+.batch-terminal{min-height:120px;max-height:230px;overflow:auto;padding:12px;border:1px solid #272c36;background:#030508;color:#9ee6ad;font:11px/1.7 ui-monospace,SFMono-Regular,Menlo,monospace;overflow-wrap:anywhere}.batch-terminal .error{color:#ff8585}.batch-terminal .warn{color:#f3ca76}.batch-terminal .ok{color:#9ee6ad}
+.batch-panel textarea:focus{outline:1px solid #ef3340;border-color:#ef3340}
 .direct-play{position:absolute;z-index:2;left:50%;top:50%;transform:translate(-50%,-50%);min-height:48px;padding:0 20px;background:#ef3340;border:1px solid #fff;color:#fff;font-weight:900;letter-spacing:1px;border-radius:0}
 .direct-play[hidden]{display:none}
 @media(max-width:650px){.direct-row{grid-template-columns:1fr}.direct-panel{padding:12px}.direct-actions button{flex:1}}
@@ -42,6 +47,25 @@
 <div class="direct-actions"><button type="submit">TẢI LUỒNG VIDEO ▶</button><button class="secondary" id="clear-url" type="button">XÓA</button></div>
 <p class="direct-note">Chỉ URL HTTPS trực tiếp. Trang playlist của website, link nhóm/kênh, trang đăng nhập hoặc link cần vượt DRM/paywall không phải URL media trực tiếp. HLS.js cần máy chủ nguồn cho phép CORS; Safari iPhone có thể dùng HLS native.</p>
 </form>
+<section class="direct-panel batch-panel" aria-labelledby="batch-title">
+<h2 id="batch-title" style="font-size:16px;letter-spacing:.5px">NHẬP HÀNG LOẠT · MARKDOWN</h2>
+<p class="direct-note">Tối đa 100 URL mỗi lần. Mỗi dòng một URL hoặc Markdown link: <code>[Tên video](https://.../video.m3u8)</code>. Hỗ trợ danh sách gạch đầu dòng và URL HTTPS thuần.</p>
+<label for="batch-urls">DANH SÁCH URL</label>
+<textarea id="batch-urls" rows="9" maxlength="500000" spellcheck="false" placeholder="- [Big Buck Bunny](https://example.com/bunny.mp4)&#10;- https://example.com/live/index.m3u8&#10;https://example.com/clip.webm" style="width:100%;min-height:180px;padding:12px;border:1px solid #3a3e49;background:#151821;color:#fff;border-radius:0;font:12px/1.7 ui-monospace,SFMono-Regular,Menlo,monospace;resize:vertical"></textarea>
+<div class="direct-row">
+<label for="batch-type">ĐỊNH DẠNG MẶC ĐỊNH<select id="batch-type"><option value="auto">Tự nhận dạng</option><option value="hls">HLS · M3U8</option><option value="mp4">MP4</option><option value="webm">WebM</option></select></label>
+<div class="batch-count"><span id="batch-count">0 / 100 URL</span><small>Được phân tích trước khi nhập</small></div>
+</div>
+<div class="direct-actions"><button id="batch-confirm" type="button">XÁC NHẬN & NHẬP ▶</button><button id="batch-clear" class="secondary" type="button">XÓA DANH SÁCH</button></div>
+<div class="batch-progress-wrap"><div class="batch-progress-label"><span id="batch-progress-label">SẴN SÀNG</span><span id="batch-progress-value">0%</span></div><progress id="batch-progress" max="100" value="0"></progress></div>
+<div id="batch-terminal" class="batch-terminal" role="log" aria-live="polite"><div>[ClipViet] Batch importer ready.</div><div>[system] Waiting for input…</div></div>
+<p id="batch-result" class="direct-status" aria-live="polite">Chưa có lượt nhập nào.</p>
+</section>
+<section class="direct-library" aria-labelledby="batch-history-title">
+<h2 id="batch-history-title" style="font-size:15px;letter-spacing:.4px">LỊCH SỬ NHẬP THÀNH CÔNG</h2>
+<p class="direct-note">Lịch sử nhập được lưu trên thiết bị này. “Nhập thành công” nghĩa là URL hợp lệ và đã lưu; không khẳng định máy chủ nguồn cho phép phát.</p>
+<div id="batch-history" class="direct-saved-list"><p class="direct-note">Chưa có lịch sử nhập.</p></div>
+</section>
 <div class="direct-frame"><video id="direct-video" controls playsinline webkit-playsinline preload="metadata"></video><button id="direct-play" class="direct-play" type="button" hidden>PHÁT VIDEO ▶</button></div>
 <p id="direct-status" class="direct-status" role="status" aria-live="polite">Chưa có URL video.</p>
 <section class="direct-library" aria-labelledby="library-title"><h2 id="library-title" style="font-size:15px;letter-spacing:.4px">URL đã lưu trên thiết bị</h2><p class="direct-note">Danh sách chỉ nằm trong trình duyệt này; không đồng bộ lên máy chủ ClipViet.</p><div id="saved-sources" class="direct-saved-list"><p class="direct-note">Chưa có URL nào được lưu.</p></div></section>
