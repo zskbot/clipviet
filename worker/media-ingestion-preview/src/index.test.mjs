@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { safeProviderId, safeVideoId, safeHttpsUrl, rightsAllowIngest } from "./index.js";
+import { safeProviderId, safeVideoId, safeHttpsUrl, rightsAllowIngest } from "./index.mjs";
 
 test("only registered provider identifiers are accepted", () => {
   assert.equal(safeProviderId("souavzy"), "souavzy");
