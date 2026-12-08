@@ -32,7 +32,7 @@ jobs:
       - name: Validate adapter and player syntax
         run: |
           set -eu
-          for file in lib/maccms-provider.mjs lib/provider-rights-gate.mjs site/app.js site/player-controls.js site/watch/source-player.js workers/catalog-metadata-preview/index.js; do
+          for file in lib/maccms-provider.mjs lib/provider-rights-gate.mjs site/app.js site/player-controls.js site/watch/source-player.js site/watch/mp4-fixture.js workers/catalog-metadata-preview/index.js workers/ezuikit-private-camera/src/index.mjs; do
             node --input-type=module --check < "$file"
           done
       - name: Run AppleCMS adapter and rights-gate tests
@@ -42,4 +42,5 @@ jobs:
             tests/provider-rights-gate.test.mjs \
             tests/empty-catalog-preview.test.mjs \
             tests/video-api-contract.test.mjs \
-            tests/video-search-contract.test.mjs
+            tests/video-search-contract.test.mjs \
+            tests/ezuikit-private-camera.test.mjs
