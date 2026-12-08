@@ -278,9 +278,9 @@ async function importBatch() {
     try {
       const result = await importToSharedLibrary(accepted.map(item => ({ url: item.url, title: item.title, type: item.type })));
       sharedSaved = result.saved || 0;
-      terminal("[KV] Shared library write: " + result.commit + " · saved " + sharedSaved + " · duplicates " + result.duplicates, "ok");
+      terminal("[D1] Shared library write: " + result.storage + " · saved " + sharedSaved + " · duplicates " + result.duplicates, "ok");
       refreshSharedLibrary();
-    } catch (error) { terminal("[KV:error] Shared library write failed: " + error.message, "error"); }
+    } catch (error) { terminal("[D1:error] Shared library write failed: " + error.message, "error"); }
   }
   let persisted = 0;
   if (accepted.length) {
