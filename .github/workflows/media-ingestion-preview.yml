@@ -1,0 +1,28 @@
+name: Media ingestion Preview checks
+
+on:
+  pull_request:
+    paths:
+      - "worker/media-ingestion-preview/**"
+      - ".github/workflows/media-ingestion-preview.yml"
+  push:
+    branches:
+      - "feat/media-ingestion-r2-preview"
+    paths:
+      - "worker/media-ingestion-preview/**"
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Syntax check
+        run: node --check worker/media-ingestion-preview/src/index.mjs
+      - name: Rights and URL security tests
+        run: node --test worker/media-ingestion-preview/src/index.test.mjs
