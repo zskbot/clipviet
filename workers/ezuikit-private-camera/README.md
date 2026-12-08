@@ -10,7 +10,7 @@ This is an isolated Cloudflare Worker for a **private, owner-authorized camera**
 - Device serial and channel are fixed in Worker configuration. The browser cannot select arbitrary devices.
 - The Worker requests an EZVIZ access token only after authorization and returns it to the authorized browser because EZUIKit requires `accessToken` during player initialization.
 - EZVIZ documents a **7-day access-token lifetime**. The token is therefore a bearer credential visible to the authorized browser for that lifetime; protect the camera account with least-privilege device sharing, restrict the Access group, and never log or persist the token.
-- No token cache, D1 table, public listing, recording export, or catalog import is implemented.
+- The Worker reuses an unexpired access token only in ephemeral isolate memory to avoid unnecessary token API calls; no D1/KV persistence, logs, public listing, recording export, or catalog import is implemented.
 - Only live preview is enabled in this scaffold. Recording playback, PTZ, audio talk, snapshots, and download are intentionally out of scope.
 - The Worker returns `Cache-Control: no-store` and generic provider errors to avoid leaking secrets or upstream response details.
 
