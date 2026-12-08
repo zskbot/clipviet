@@ -154,7 +154,7 @@ function extractMarkdownEntries(source) {
   for (const original of lines) {
     const line = original.trim();
     if (!line || /^\s*#/.test(line)) continue;
-    const markdown = [...line.matchAll(/\[([^\]]+)\]\((https:\/\/[^)\s]+)\)/gi)];
+    const markdown = [...line.matchAll(/\[([^\]]+)\]\(([a-z][a-z0-9+.-]*:\/\/[^)\s]+)\)/gi)];
     if (markdown.length) {
       for (const match of markdown) entries.push({ title: match[1].trim(), rawUrl: match[2] });
       continue;
