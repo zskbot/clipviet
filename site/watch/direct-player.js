@@ -8,8 +8,21 @@ const status = $("direct-status");
 const playButton = $("direct-play");
 const saveCheckbox = $("save-source");
 const savedList = $("saved-sources");
+const batchInput = $("batch-urls");
+const batchType = $("batch-type");
+const batchConfirm = $("batch-confirm");
+const batchTerminal = $("batch-terminal");
+const batchProgress = $("batch-progress");
+const batchProgressLabel = $("batch-progress-label");
+const batchProgressValue = $("batch-progress-value");
+const batchCount = $("batch-count");
+const batchResult = $("batch-result");
+const batchHistoryList = $("batch-history");
 const STORAGE_KEY = "clipviet.direct.sources.v1";
-const MAX_SAVED = 12;
+const MAX_SAVED = 500;
+const HISTORY_KEY = "clipviet.direct.import-history.v1";
+const MAX_HISTORY = 500;
+let batchRunning = false;
 
 let hls = null;
 let currentUrl = "";
@@ -54,15 +67,7 @@ function renderSavedSources() {
     const load = document.createElement("button");
     load.type = "button";
     load.textContent = "MỞ";
-    load.addEventListener("click", () => {
-      input.value = item.url;
-      titleInput.value = item.title || "";
-      typeInput.value = item.type || "auto";
-      saveCheckbox.checked = false;
-      try { loadDirect(parseMediaUrl(item.url), typeInput.value); }
-      catch (error) { say(error.message); }
-      window.scrollTo({ top: 0, behavior: "smooth" });
-    });
+    load.addEventListener("click", () => openSavedItem(item));
     const remove = document.createElement("button");
     remove.type = "button";
     remove.textContent = "XÓA";
@@ -85,6 +90,164 @@ function saveCurrentSource(url, type) {
     say("Đã lưu URL trên thiết bị này. URL không được gửi lên ClipViet.");
   }
 }
+
+function terminal(message, kind = "") {
+  if (!batchTerminal) return;
+  const line = document.createElement("div");
+  if (kind) line.className = kind;
+  line.textContent = message;
+  batchTerminal.append(line);
+  batchTerminal.scrollTop = batchTerminal.scrollHeight;
+}
+function readBatchHistory() {
+  try {
+    const value = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+    return Array.isArray(value) ? value.filter((item) => item && typeof item.url === "string") : [];
+  } catch { return []; }
+}
+function writeBatchHistory(items) {
+  try { localStorage.setItem(HISTORY_KEY, JSON.stringify(items.slice(0, MAX_HISTORY))); return true; }
+  catch { terminal("Không thể ghi lịch sử: bộ nhớ trình duyệt có thể đã đầy.", "error"); return false; }
+}
+function openSavedItem(item) {
+  input.value = item.url;
+  titleInput.value = item.title || "";
+  typeInput.value = item.type || "auto";
+  if (saveCheckbox) saveCheckbox.checked = false;
+  try { loadDirect(parseMediaUrl(item.url), typeInput.value); }
+  catch (error) { say(error.message); }
+  window.scrollTo({ top: 0, behavior: "smooth" });
+}
+function renderBatchHistory() {
+  if (!batchHistoryList) return;
+  const items = readBatchHistory().slice(0, 30);
+  batchHistoryList.replaceChildren();
+  if (!items.length) {
+    const empty = document.createElement("p");
+    empty.className = "direct-note";
+    empty.textContent = "Chưa có lịch sử nhập thành công.";
+    batchHistoryList.append(empty);
+    return;
+  }
+  for (const item of items) {
+    const row = document.createElement("div");
+    row.className = "saved-source";
+    const details = document.createElement("div");
+    const name = document.createElement("strong");
+    name.textContent = item.title || "Video đã nhập";
+    const url = document.createElement("small");
+    url.textContent = item.url;
+    const meta = document.createElement("small");
+    meta.textContent = (item.type || "auto").toUpperCase() + " · " + new Date(item.importedAt || Date.now()).toLocaleString();
+    details.append(name, url, meta);
+    const open = document.createElement("button");
+    open.type = "button";
+    open.textContent = "MỞ";
+    open.addEventListener("click", () => openSavedItem(item));
+    row.append(details, open);
+    batchHistoryList.append(row);
+  }
+}
+function extractMarkdownEntries(source) {
+  const entries = [];
+  const lines = String(source || "").split(/\r?\n/);
+  for (const original of lines) {
+    const line = original.trim();
+    if (!line || /^\s*#/.test(line)) continue;
+    const markdown = [...line.matchAll(/\[([^\]]+)\]\((https:\/\/[^)\s]+)\)/gi)];
+    if (markdown.length) {
+      for (const match of markdown) entries.push({ title: match[1].trim(), rawUrl: match[2] });
+      continue;
+    }
+    const angle = line.match(/^<?(https:\/\/[^\s>]+)>?$/i);
+    if (angle) { entries.push({ title: "", rawUrl: angle[1] }); continue; }
+    const matches = line.match(/https:\/\/[^\s<>)\]]+/gi) || [];
+    for (const match of matches) {
+      const rawUrl = match.replace(/[.,;!?]+$/, "");
+      if (rawUrl) entries.push({ title: "", rawUrl });
+    }
+  }
+  const seen = new Set();
+  return entries.filter((item) => {
+    const key = item.rawUrl.trim();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+function inferBatchType(url, selected) {
+  if (selected !== "auto") return selected;
+  const path = url.pathname.toLowerCase();
+  if (path.endsWith(".m3u8")) return "hls";
+  if (path.endsWith(".webm")) return "webm";
+  return "mp4";
+}
+async function importBatch() {
+  if (batchRunning) return;
+  const entries = extractMarkdownEntries(batchInput.value);
+  batchCount.textContent = entries.length + " / 100 URL";
+  if (!entries.length) {
+    batchResult.textContent = "Không tìm thấy URL HTTPS trong nội dung Markdown.";
+    terminal("[error] No URLs found.", "error");
+    return;
+  }
+  if (entries.length > 100) {
+    batchResult.textContent = "Có " + entries.length + " URL. Giới hạn là 100 URL mỗi lượt; hãy chia thành nhiều lượt.";
+    terminal("[error] Batch rejected: " + entries.length + " URLs; maximum is 100.", "error");
+    return;
+  }
+  batchRunning = true;
+  batchConfirm.disabled = true;
+  batchConfirm.textContent = "ĐANG NHẬP…";
+  batchTerminal.replaceChildren();
+  batchProgress.max = entries.length;
+  batchProgress.value = 0;
+  batchProgressLabel.textContent = "ĐANG XỬ LÝ";
+  batchProgressValue.textContent = "0%";
+  batchResult.textContent = "Đang phân tích " + entries.length + " URL…";
+  terminal("[ClipViet] Markdown batch import started.");
+  terminal("[system] " + entries.length + " candidate URL(s) queued.");
+  const accepted = [];
+  const failed = [];
+  const batchId = "batch-" + Date.now();
+  const existing = safeStorageRead();
+  const history = readBatchHistory();
+  for (let index = 0; index < entries.length; index += 1) {
+    const entry = entries[index];
+    try {
+      const url = parseMediaUrl(entry.rawUrl);
+      const type = inferBatchType(url, batchType.value);
+      let leaf = url.pathname.split("/").filter(Boolean).pop() || "Video trực tiếp";
+      try { leaf = decodeURIComponent(leaf); } catch {}
+      const title = entry.title || leaf;
+      const item = { id: batchId + "-" + index, url: url.href, title, type, savedAt: Date.now(), importedAt: Date.now(), batchId };
+      accepted.push(item);
+      history.unshift({ id: item.id, url: item.url, title: item.title, type, importedAt: item.importedAt, batchId });
+      terminal("[" + String(index + 1).padStart(3, "0") + "/" + String(entries.length).padStart(3, "0") + "] OK  " + type.toUpperCase() + "  " + url.href, "ok");
+    } catch (error) {
+      failed.push({ entry, error: error.message });
+      terminal("[" + String(index + 1).padStart(3, "0") + "/" + String(entries.length).padStart(3, "0") + "] ERR " + error.message + " · " + entry.rawUrl, "error");
+    }
+    batchProgress.value = index + 1;
+    batchProgressValue.textContent = Math.round(((index + 1) / entries.length) * 100) + "%";
+    await new Promise((resolve) => setTimeout(resolve, 18));
+  }
+  if (accepted.length) {
+    const merged = [...accepted, ...existing.filter((old) => !accepted.some((item) => item.url === old.url))];
+    safeStorageWrite(merged);
+    writeBatchHistory(history);
+    renderSavedSources();
+    renderBatchHistory();
+  }
+  batchProgressLabel.textContent = "HOÀN TẤT";
+  batchResult.textContent = "Nhập thành công " + accepted.length + "/" + entries.length + " URL · lỗi " + failed.length + ". URL hợp lệ đã lưu trên thiết bị; chưa xác nhận khả năng phát.";
+  terminal("[done] Imported and saved: " + accepted.length + " · rejected: " + failed.length + ".", accepted.length ? "ok" : "warn");
+  terminal("[note] Import success means HTTPS URL validation + local save, not playback verification.", "warn");
+  batchRunning = false;
+  batchConfirm.disabled = false;
+  batchConfirm.textContent = "XÁC NHẬN & NHẬP ▶";
+}
+
 function stopCurrent() {
   if (hls) { hls.destroy(); hls = null; }
   video.pause();
@@ -249,3 +412,24 @@ $("clear-url").addEventListener("click", () => {
 $("open-source").addEventListener("click", () => { location.href = "./source.html"; });
 window.addEventListener("pagehide", stopCurrent);
 renderSavedSources();
+
+if (batchInput) {
+  batchInput.addEventListener("input", () => {
+    const count = extractMarkdownEntries(batchInput.value).length;
+    batchCount.textContent = count + " / 100 URL";
+    batchCount.style.color = count > 100 ? "#ff8585" : "#eee";
+  });
+  batchConfirm.addEventListener("click", importBatch);
+  $("batch-clear").addEventListener("click", () => {
+    if (batchRunning) return;
+    batchInput.value = "";
+    batchCount.textContent = "0 / 100 URL";
+    batchResult.textContent = "Đã xóa nội dung nhập.";
+    batchProgress.value = 0;
+    batchProgressValue.textContent = "0%";
+    batchProgressLabel.textContent = "SẴN SÀNG";
+    batchTerminal.replaceChildren();
+    terminal("[system] Input cleared.");
+  });
+}
+renderBatchHistory();
