@@ -9,6 +9,7 @@ const ALLOWED_API_HOSTS = new Set([
   "iindiaopen.ezvizlife.com"
 ]);
 let jwksCache = { keys: [], expiresAt: 0 };
+let tokenCache = null;
 
 function json(data, status = 200, headers = {}) {
   return new Response(JSON.stringify(data), {
@@ -129,31 +130,34 @@ async function createSession(env, mode) {
   const sdkDomain = validApiBase(env.EZVIZ_OPEN_DOMAIN || env.EZVIZ_API_BASE_URL || "https://open.ys7.com");
   const ezOpenUrl = buildEzOpenUrl(env.EZVIZ_DEVICE_SERIAL, env.EZVIZ_CHANNEL_NO, mode.hd);
   if (!apiBase || !sdkDomain || !ezOpenUrl) throw new Error("Camera connector configuration is invalid.");
-  const form = new URLSearchParams({
-    appKey: String(env.EZVIZ_APP_KEY),
-    appSecret: String(env.EZVIZ_APP_SECRET)
-  });
-  const response = await fetch(apiBase + "/api/lapp/token/get", {
-    method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json" },
-    body: form.toString(),
-    redirect: "error",
-    signal: AbortSignal.timeout(8000)
-  });
-  if (!response.ok) throw new Error("EZVIZ token service is unavailable.");
-  const payload = await response.json();
-  const accessToken = payload?.data?.accessToken;
-  const expireTime = Number(payload?.data?.expireTime);
-  if (String(payload?.code) !== "200" || typeof accessToken !== "string" ||
-      accessToken.length < 16 || accessToken.length > 2048 ||
-      !Number.isFinite(expireTime) || expireTime <= Date.now()) {
-    throw new Error("EZVIZ did not return a valid access token.");
+  if (!tokenCache || tokenCache.expireTime <= Date.now() + 60_000) {
+    const form = new URLSearchParams({
+      appKey: String(env.EZVIZ_APP_KEY),
+      appSecret: String(env.EZVIZ_APP_SECRET)
+    });
+    const response = await fetch(apiBase + "/api/lapp/token/get", {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded", "Accept": "application/json" },
+      body: form.toString(),
+      redirect: "error",
+      signal: AbortSignal.timeout(8000)
+    });
+    if (!response.ok) throw new Error("EZVIZ token service is unavailable.");
+    const payload = await response.json();
+    const accessToken = payload?.data?.accessToken;
+    const expireTime = Number(payload?.data?.expireTime);
+    if (String(payload?.code) !== "200" || typeof accessToken !== "string" ||
+        accessToken.length < 16 || accessToken.length > 2048 ||
+        !Number.isFinite(expireTime) || expireTime <= Date.now()) {
+      throw new Error("EZVIZ did not return a valid access token.");
+    }
+    tokenCache = { accessToken, expireTime };
   }
   return {
     mode: "live",
     url: ezOpenUrl,
-    accessToken,
-    tokenExpiresAt: new Date(expireTime).toISOString(),
+    accessToken: tokenCache.accessToken,
+    tokenExpiresAt: new Date(tokenCache.expireTime).toISOString(),
     sdkDomain
   };
 }
