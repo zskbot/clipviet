@@ -111,24 +111,27 @@ export const onRequestPost = async ({ request, env }: { request: Request; env: E
         records.push({ schemaVersion: 1, videoId, url: item.url.href, host: item.url.hostname.toLowerCase(),
           title: item.title, mediaType: mediaType(item.url), createdAt: now, updatedAt: now, sourceBatchId: batchId });
       }
-      const videoSql = "INSERT OR IGNORE INTO clipviet_library_videos (video_id,url,host,title,media_type,created_at,updated_at,source_batch_id) VALUES " +
-        records.map(() => "(?,?,?,?,?,?,?,?)").join(",");
-      const videoBindings = records.flatMap(item => [item.videoId, item.url, item.host, item.title, item.mediaType, item.createdAt, item.updatedAt, item.sourceBatchId]);
-      const existing = await env.UNIVERSAL_SOURCES_DB.prepare(
-        "SELECT video_id FROM clipviet_library_videos WHERE url IN (" + records.map(() => "?").join(",") + ")"
-      ).bind(...records.map(item => item.url)).all<{ video_id: string }>();
-      const existingIds = new Set((existing.results || []).map(row => row.video_id));
-      const savedEstimate = records.filter(item => !existingIds.has(item.videoId)).length;
-      const duplicateCount = input.length - records.length + (records.length - savedEstimate);
+      const statements: D1PreparedStatement[] = [];
+      for (let offset = 0; offset < records.length; offset += 10) {
+        const chunk = records.slice(offset, offset + 10);
+        const sql = "INSERT OR IGNORE INTO clipviet_library_videos (video_id,url,host,title,media_type,created_at,updated_at,source_batch_id) VALUES " +
+          chunk.map(() => "(?,?,?,?,?,?,?,?)").join(",");
+        const bindings = chunk.flatMap(item => [item.videoId, item.url, item.host, item.title, item.mediaType, item.createdAt, item.updatedAt, item.sourceBatchId]);
+        statements.push(env.UNIVERSAL_SOURCES_DB.prepare(sql).bind(...bindings));
+      }
       const batchInsert = env.UNIVERSAL_SOURCES_DB.prepare(
-        "INSERT INTO clipviet_library_batches (batch_id,created_at,submitted,accepted,saved,duplicate_count,invalid_json,video_ids_json) VALUES (?,?,?,?,?,?,?,?)"
-      ).bind(batchId, now, input.length, records.length, savedEstimate, duplicateCount, JSON.stringify(invalid), JSON.stringify(records.map(item => item.videoId)));
-      const videoInsert = env.UNIVERSAL_SOURCES_DB.prepare(videoSql).bind(...videoBindings);
-      const results = await env.UNIVERSAL_SOURCES_DB.batch([videoInsert, batchInsert]);
-      const saved = results[0]?.meta?.changes ?? savedEstimate;
+        "INSERT INTO clipviet_library_batches (batch_id,created_at,submitted,accepted,saved,duplicate_count,invalid_json,video_ids_json) VALUES (?,?,?,?,(SELECT COUNT(*) FROM clipviet_library_videos WHERE source_batch_id=?),(? - ? - (SELECT COUNT(*) FROM clipviet_library_videos WHERE source_batch_id=?)),?,?)"
+      ).bind(batchId, now, input.length, records.length, batchId, input.length, invalid.length, batchId, JSON.stringify(invalid), JSON.stringify(records.map(item => item.videoId)));
+      statements.push(batchInsert);
+      await env.UNIVERSAL_SOURCES_DB.batch(statements);
+      const batchResult = await env.UNIVERSAL_SOURCES_DB.prepare(
+        "SELECT saved, duplicate_count FROM clipviet_library_batches WHERE batch_id = ?"
+      ).bind(batchId).first<{ saved: number; duplicate_count: number }>();
+      const saved = batchResult?.saved || 0;
+      const duplicates = batchResult?.duplicate_count || 0;
       const total = await env.UNIVERSAL_SOURCES_DB.prepare("SELECT COUNT(*) AS total FROM clipviet_library_videos").first<{ total: number }>();
       return json({ ok: true, storage: "cloudflare-d1", batchId, submitted: input.length, accepted: records.length,
-        saved, duplicates: input.length - records.length + records.length - saved, invalid,
+        saved, duplicates, invalid,
         videoIds: records.map(item => item.videoId), total: total?.total || 0, durable: true }, 201);
     }
     if (body?.action === "history") {
