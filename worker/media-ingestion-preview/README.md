@@ -33,7 +33,7 @@ The five current AppleCMS adapter sources primarily expose HLS playlists. This f
 - Application quota: 4 GiB total, 150 MiB per object, 1,000 objects.
 - Ingestion disabled by default; set `MEDIA_INGESTION_ENABLED=true` only after confirming account-wide R2 usage and billing controls.
 - Cloudflare's free R2 allowance is shared at account level: 10 GB-month storage, 1 million Class A and 10 million Class B operations. Usage above those allowances is billed. The application quota cannot guarantee $0 if other account buckets consume the shared allowance; do not enable ingestion without an account-level cost review.
-- The worker does not create a bucket, D1 database, secret, or deployment automatically.
+- The Preview R2 bucket exists and the Worker is deployed. The D1 schema is applied to the existing Preview rights database. The Worker does not create or expose secrets automatically.
 
 ## Deploying Preview
 
