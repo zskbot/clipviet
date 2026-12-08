@@ -101,13 +101,13 @@ function authorized(request: Request, env: Env): boolean {
   for (let i = 0; i < actual.length; i++) diff |= actual.charCodeAt(i) ^ expected.charCodeAt(i);
   return diff === 0;
 }
-async function rateLimit(request: Request, env: Env): Promise<boolean> {
+async function rateLimit(request: Request, env: Env, limit = 20): Promise<boolean> {
   if (!env.UNIVERSAL_SOURCES) return true;
   const ip = request.headers.get("CF-Connecting-IP") || "unknown";
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ip));
   const key = "library:write:" + Array.from(new Uint8Array(digest)).map(x => x.toString(16).padStart(2, "0")).join("");
   const current = Number(await env.UNIVERSAL_SOURCES.get(key) || "0");
-  if (current >= 20) return false;
+  if (current >= limit) return false;
   await env.UNIVERSAL_SOURCES.put(key, String(current + 1), { expirationTtl: 600 });
   return true;
 }
@@ -135,10 +135,10 @@ export const onRequestGet = async ({ request, env }: { request: Request; env: En
 export const onRequestPost = async ({ request, env }: { request: Request; env: Env }) => {
   if (request.headers.get("Origin") !== new URL(request.url).origin) return json({ ok: false, error: "Same-origin request required." }, 403);
   if (!authorized(request, env)) return json({ ok: false, error: "Admin library token required." }, 401);
-  if (!await rateLimit(request, env)) return json({ ok: false, error: "Write rate limit reached. Try again in 10 minutes." }, 429);
   if (!env.CLIPVIET_LIBRARY_GITHUB_TOKEN) return json({ ok: false, error: "Library GitHub token is not configured." }, 503);
   let body: any;
   try { body = await request.json(); } catch { return json({ ok: false, error: "Invalid JSON." }, 400); }
+  if (!await rateLimit(request, env, body?.action === "history" ? 180 : 20)) return json({ ok: false, error: "Write rate limit reached. Try again in 10 minutes." }, 429);
   const branch = env.CLIPVIET_LIBRARY_BRANCH || "main";
   const now = new Date().toISOString();
   try {
