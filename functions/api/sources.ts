@@ -56,7 +56,7 @@ export const onRequestPost=async({request,env}:{request:Request;env:Env})=>{
  let body:any;try{body=await request.json();}catch{return json({ok:false,error:"Invalid JSON."},400);}
  if(body?.authorized!==true)return json({ok:false,error:"Confirm that you own this source or have permission to access and play it."},400);
  const url=safeUrl(body.url);if(!url)return json({ok:false,error:"Only safe HTTPS URLs without embedded credentials or token query parameters are accepted."},400);
- const resolution=classify(url),sources=await list(env),existing=sources.find(s=>s.url===url.href);
+ const resolution=body.kind==="embed"?{kind:"embed",connector:"external-embed",status:"ready",playbackMode:"unified",embedUrl:url.href}:classify(url),sources=await list(env),existing=sources.find(s=>s.url===url.href);
  if(existing)return json({ok:true,duplicate:true,source:existing});
  if(sources.length>=250)return json({ok:false,error:"Preview source limit reached (250)."},429);
  const source:Source={id:crypto.randomUUID(),url:url.href,host:url.hostname.toLowerCase(),title:typeof body.title==="string"?body.title.trim().slice(0,120):url.pathname.split("/").filter(Boolean).pop()||url.hostname,...resolution,createdAt:new Date().toISOString()};
