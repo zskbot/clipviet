@@ -22,6 +22,7 @@ const sharedLibraryList = $("shared-library");
 const sharedPlaybackList = $("shared-playback-history");
 let currentVideoId = "";
 let playbackState = "";
+let pendingPlaybackEvents = [];
 async function libraryRequest(payload) {
   const response = await fetch("/api/library", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(payload), credentials: "same-origin" });
   const data = await response.json().catch(() => ({}));
@@ -30,7 +31,7 @@ async function libraryRequest(payload) {
 }
 async function importToSharedLibrary(items) { return libraryRequest({ action: "import", items }); }
 async function recordSharedPlayback(eventName, extra = {}) {
-  if (!currentVideoId) return;
+  if (!currentVideoId) { pendingPlaybackEvents.push({ eventName, extra }); return; }
   try { await libraryRequest({ action: "history", event: { videoId: currentVideoId, event: eventName, player: currentType === "hls" ? (window.Hls?.isSupported() ? "hls-js" : "native-hls") : "html5", ...extra }}); }
   catch (error) { if (eventName === "playing" || eventName === "error") say("Video đang chạy nhưng chưa đồng bộ được lịch sử: " + error.message); }
 }
@@ -357,12 +358,16 @@ function loadDirect(url, selectedType) {
   document.title = label + " — ClipViet";
   say("Đang kết nối nguồn " + mediaType.toUpperCase() + "…");
   saveCurrentSource(url, mediaType);
-  currentVideoId = ""; playbackState = "";
-  {
-    importToSharedLibrary([{ url: url.href, title: titleInput.value.trim(), type: mediaType }])
-      .then(result => { currentVideoId = result.videoIds?.[0] || ""; say("Đã ghi URL vào thư viện chung. " + mediaType.toUpperCase() + " sẵn sàng phát."); if (!video.paused && currentVideoId) { playbackState = "playing"; recordSharedPlayback("play_requested"); recordSharedPlayback("playing"); } refreshSharedLibrary(); })
-      .catch(error => say("URL đã nạp vào player nhưng CHƯA lưu thư viện chung: " + error.message));
-  }
+  currentVideoId = ""; playbackState = ""; pendingPlaybackEvents = [];
+  importToSharedLibrary([{ url: url.href, title: titleInput.value.trim(), type: mediaType }])
+    .then(result => {
+      currentVideoId = result.videoIds?.[0] || "";
+      const queued = pendingPlaybackEvents.splice(0);
+      for (const item of queued) recordSharedPlayback(item.eventName, item.extra);
+      say("Đã ghi URL vào thư viện chung. " + mediaType.toUpperCase() + " sẵn sàng phát.");
+      refreshSharedLibrary();
+    })
+    .catch(error => { pendingPlaybackEvents = []; say("URL đã nạp vào player nhưng CHƯA lưu thư viện chung: " + error.message); });
 
   if (mediaType === "hls" && video.canPlayType("application/vnd.apple.mpegurl")) {
     video.src = url.href;
@@ -445,9 +450,9 @@ playButton.addEventListener("click", async () => {
     say("Chưa thể phát: " + (error.message || "hãy nhấn Play trên video hoặc kiểm tra quyền nguồn/CORS."));
   }
 });
-video.addEventListener("play", () => { if (currentVideoId && playbackState !== "play_requested") { playbackState = "play_requested"; recordSharedPlayback("play_requested"); } });
+video.addEventListener("play", () => { playbackState = "play_requested"; recordSharedPlayback("play_requested"); });
 video.addEventListener("playing", () => {
-  if (currentVideoId && playbackState !== "playing") { playbackState = "playing"; recordSharedPlayback("playing"); }
+  playbackState = "playing"; recordSharedPlayback("playing");
   playButton.hidden = true;
   say("Đang phát " + currentType.toUpperCase() + " trực tiếp · " + (video.videoWidth ? video.videoWidth + "×" + video.videoHeight : "đang nhận hình ảnh"));
 });
@@ -471,7 +476,7 @@ video.addEventListener("error", () => {
 });
 video.addEventListener("waiting", () => { if (currentUrl) say("Đang đệm dữ liệu từ nguồn…"); });
 video.addEventListener("stalled", () => { if (currentUrl) say("Nguồn tạm ngừng gửi dữ liệu. Kiểm tra mạng hoặc segment."); });
-video.addEventListener("pause", () => { if (currentUrl && !video.ended && playbackState === "playing") { playbackState = "paused"; recordSharedPlayback("paused"); } });
+video.addEventListener("pause", () => { if (currentUrl && !video.ended) { playbackState = "paused"; recordSharedPlayback("paused"); } });
 video.addEventListener("ended", () => { if (currentUrl) { playbackState = "ended"; recordSharedPlayback("ended"); showPlayButton("PHÁT LẠI ▶"); } });
 $("clear-url").addEventListener("click", () => {
   stopCurrent();
