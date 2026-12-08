@@ -68,4 +68,4 @@ The community video-suggestion form is hosted in Clipform:
 
 ## Direct URL player (Preview)
 
-Open `/watch/direct.html` to play a direct HTTPS HLS (`.m3u8`), MP4, or WebM URL in the browser. Use media you own or are authorized to play. HLS.js playback requires the source to allow CORS; Safari can use native HLS when available. This client-side player does not proxy, download, store, or bypass source-side access controls.
+Open `/watch/direct.html` to play a direct HTTPS HLS (`.m3u8`), MP4, or WebM URL in the browser. Use media you own or are authorized to play. MP4 and WebM use the browser's native video element. HLS.js playback requires the source to allow CORS; Safari on iPhone can use native HLS when available. This client-side player does not proxy, download, store, or bypass source-side access controls.
