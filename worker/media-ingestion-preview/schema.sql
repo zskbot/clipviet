@@ -7,7 +7,7 @@ CREATE TABLE IF NOT EXISTS media_rights (
   can_store INTEGER NOT NULL DEFAULT 0 CHECK (can_store IN (0,1)),
   performer_age_verified INTEGER NOT NULL DEFAULT 0 CHECK (performer_age_verified IN (0,1)),
   performer_consent_verified INTEGER NOT NULL DEFAULT 0 CHECK (performer_consent_verified IN (0,1)),
-  distribution_rights_verified INTEGER NOT NULL DEFAULT 0 CHECK (legal_age_assurance_verified IN (0,1)),
+  distribution_rights_verified INTEGER NOT NULL DEFAULT 0 CHECK (distribution_rights_verified IN (0,1)),
   allowed_hosts_json TEXT NOT NULL DEFAULT '[]',
   evidence_ref TEXT,
   expires_at TEXT,
