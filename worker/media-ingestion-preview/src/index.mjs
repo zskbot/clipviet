@@ -152,7 +152,8 @@ async function handle(request, env) {
   if (request.method === "OPTIONS") return new Response(null,{status:204,headers:{"access-control-allow-origin":"*","access-control-allow-methods":"GET,POST,OPTIONS","access-control-allow-headers":"Authorization,Content-Type","access-control-max-age":"600"}});
   if (path === "/health" && request.method === "GET") return json({ok:true,service:"clipviet-media-ingestion-preview",environment:env.ENVIRONMENT || "preview",storageConfigured:Boolean(env.MEDIA_BUCKET),databaseConfigured:Boolean(env.DB),ingestionEnabled:env.MEDIA_INGESTION_ENABLED === "true",formats:["mp4","webm"],hls:"stream-only"});
   if (!authorized(request,env)) return json({ok:false,error:"Admin authorization required."},401);
-  if (path === "/v1/admin/rights" && request.method === "POST") return saveRights(request,env);\n  if (path === "/v1/admin/revoke" && request.method === "POST") return revokeMedia(request,env);
+  if (path === "/v1/admin/rights" && request.method === "POST") return saveRights(request,env);
+  if (path === "/v1/admin/revoke" && request.method === "POST") return revokeMedia(request,env);
   if (path === "/v1/admin/jobs" && request.method === "POST") {
     if (env.MEDIA_INGESTION_ENABLED !== "true") return json({ok:false,error:"Preview ingestion is disabled until storage billing and bindings are explicitly configured."},503);
     return enqueue(request,env);
