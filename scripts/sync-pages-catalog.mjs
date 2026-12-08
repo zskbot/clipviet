@@ -2,18 +2,16 @@ import { access, readFile } from "node:fs/promises";
 import { Script } from "node:vm";
 import { spawnSync } from "node:child_process";
 
-const CATALOG_API_BASE = "https://clipviet-catalog-metadata-preview.huynhthuongg2505-f9b.workers.dev";
-const PLAYBACK_API_BASE = "https://clipviet-playback-api-preview.huynhthuongg2505-f9b.workers.dev";
-const REQUIRED_CATALOG_FILES = [
-  "site/app.js",
-  "site/browse/browse.js"
-];
-const REQUIRED_PROVIDER_IDS = ["souavzy", "apiyutu", "lbapi9", "slapibf", "jipinvip1"];
+const CATALOG_API_BASE = "https://clipviet-catalog-api-preview.huynhthuongg2505-f9b.workers.dev";
+const REQUIRED_CATALOG_FILES = ["site/app.js", "site/browse/browse.js"];
 
-const contractTests = spawnSync(process.execPath, ["--test", "tests/jasna-integration.test.mjs", "tests/maccms-provider.test.mjs", "tests/provider-registry-rights-migration.test.mjs", "tests/video-rights-importer.test.mjs"], {
-  encoding: "utf8",
-  timeout: 30000
-});
+const contractTests = spawnSync(process.execPath, [
+  "--test",
+  "tests/jasna-integration.test.mjs",
+  "tests/maccms-provider.test.mjs",
+  "tests/provider-registry-rights-migration.test.mjs",
+  "tests/video-rights-importer.test.mjs"
+], { encoding: "utf8", timeout: 30000 });
 if (contractTests.stdout) process.stdout.write(contractTests.stdout);
 if (contractTests.stderr) process.stderr.write(contractTests.stderr);
 if (contractTests.error || contractTests.status !== 0) {
@@ -23,61 +21,37 @@ if (contractTests.error || contractTests.status !== 0) {
 for (const path of REQUIRED_CATALOG_FILES) {
   const source = await readFile(path, "utf8");
   if (!source.includes(CATALOG_API_BASE)) {
-    throw new Error("Refusing Pages build: " + path + " is not connected to the AppleCMS metadata Worker API.");
+    throw new Error("Refusing Pages build: " + path + " is not connected to the live AppleCMS catalog Worker.");
   }
   if (source.includes("../data/catalog.json")) {
     throw new Error("Refusing Pages build: " + path + " still depends on the retired static catalog.");
   }
 }
 
-const diagnosticsSource = await readFile("site/diagnostics/diagnostics.js", "utf8");
-const diagnosticsHtml = await readFile("site/diagnostics/index.html", "utf8");
-new Script(diagnosticsSource, { filename: "site/diagnostics/diagnostics.js" });
-if (!diagnosticsSource.includes(PLAYBACK_API_BASE) ||
-    !diagnosticsSource.includes("/api/providers/diagnostics") ||
-    !diagnosticsSource.includes("/api/playback/providers/")) {
-  throw new Error("Refusing Pages build: Safari diagnostics page is not connected to the rights-gated Playback Worker.");
-}
-if (!diagnosticsHtml.includes('id="source-id"') || !diagnosticsHtml.includes('id="vod-id"')) {
-  throw new Error("Refusing Pages build: Safari acceptance page is missing provider/VOD inputs.");
-}
-if (!diagnosticsSource.includes("playbackRightsApproved !== true") ||
-    diagnosticsSource.includes("autoplay")) {
-  throw new Error("Refusing Pages build: Safari diagnostics must verify video rights and never autoplay.");
-}
-if (diagnosticsSource.includes("/api/catalog/videos")) {
-  throw new Error("Refusing Pages build: Safari diagnostics must not probe media from the metadata-only catalog API.");
-}
-
 const playerPage = await readFile("site/watch/source.html", "utf8");
-if (!/id="play-now"[^>]*disabled/.test(playerPage)) {
-  throw new Error("Refusing Pages build: the Play control must remain visible but disabled until the API confirms a licensed stream.");
-}
 const playerSource = await readFile("site/watch/source-player.js", "utf8");
-if (!playerPage.includes('id="diagnostics"') || !playerSource.includes('"/diagnostics"')) {
-  throw new Error("Refusing Pages build: watch page is missing its rights-gated HLS/MP4 diagnostics control.");
-}
+const featuredPlayer = await readFile("site/player-controls.js", "utf8");
+new Script(playerSource, { filename: "site/watch/source-player.js" });
+new Script(featuredPlayer, { filename: "site/player-controls.js" });
 
-if (!playerSource.includes(PLAYBACK_API_BASE) || !playerSource.includes("/api/playback/providers/")) {
-  throw new Error("Refusing Pages build: source player is not connected to the dedicated rights-gated Playback Worker API.");
+if (!playerSource.includes(CATALOG_API_BASE) ||
+    !playerSource.includes("/api/providers/") ||
+    !playerSource.includes("function isPlaybackAvailable") ||
+    !playerSource.includes('url.protocol === "https:"')) {
+  throw new Error("Refusing Pages build: direct source player is not wired to provider HLS/MP4 URLs.");
 }
-if (!playerSource.includes("if (!video.currentSrc && !video.src)")) {
-  throw new Error("Refusing Pages build: the play action must reject empty media sources.");
+if (!featuredPlayer.includes("function hasPlayableSource") ||
+    !featuredPlayer.includes('parsed.protocol !== "https:"')) {
+  throw new Error("Refusing Pages build: featured player must accept real HTTPS streams and reject unsafe URLs.");
 }
-const rightsCheckIndex = playerSource.indexOf("if (!isPlaybackAuthorized(data))");
-const sourceCheckIndex = playerSource.indexOf("mediaUrl = new URL(episode.url)");
-const revealIndex = playerSource.indexOf("playNowButton.hidden = false");
-if (rightsCheckIndex < 0 || sourceCheckIndex <= rightsCheckIndex || revealIndex <= sourceCheckIndex) {
-  throw new Error("Refusing Pages build: the play overlay must be revealed only after rights and HTTPS URL validation.");
+if (!playerPage.includes('id="play-now"') || !playerPage.includes('id="diagnostics"')) {
+  throw new Error("Refusing Pages build: player controls are missing.");
 }
-if (playerSource.includes(CATALOG_API_BASE)) {
-  throw new Error("Refusing Pages build: source player must not resolve media details from the metadata-only catalog Worker.");
-}
-
-for (const providerId of REQUIRED_PROVIDER_IDS) {
-  if (!/^[a-z0-9-]+$/.test(providerId)) {
-    throw new Error("Invalid AppleCMS provider identifier: " + providerId);
-  }
+if (playerSource.includes("PLAYBACK_API") ||
+    playerSource.includes("rightsVerified === true") ||
+    playerSource.includes('rightsStatus === "APPROVED"') ||
+    playerSource.includes("playbackRightsApproved === true")) {
+  throw new Error("Refusing Pages build: the browser player still contains an application-level playback approval gate.");
 }
 
 try {
@@ -88,13 +62,12 @@ try {
 }
 
 console.log(JSON.stringify({
-  mode: "separate-metadata-and-rights-gated-playback-workers",
+  mode: "direct-provider-catalog-and-playback",
   catalogApiBase: CATALOG_API_BASE,
-  playbackApiBase: PLAYBACK_API_BASE,
-  expectedProviders: REQUIRED_PROVIDER_IDS,
   catalogFilesVerified: REQUIRED_CATALOG_FILES,
-  playbackFileVerified: "site/watch/source-player.js",
-  staticCatalogArtifact: "absent",
+  playbackFilesVerified: ["site/watch/source-player.js", "site/player-controls.js"],
+  playerFormats: ["HLS", "MP4", "WebM"],
+  appApprovalGate: "removed",
   result: "PASS"
 }, null, 2));
-console.log("Build verifies metadata and playback API separation. The browser receives media URLs only from the dedicated rights-gated Playback Worker.");
+console.log("Preview build verifies provider-returned stream URLs and secure HTTPS handling. Actual playback still requires a real browser/device smoke test.");
