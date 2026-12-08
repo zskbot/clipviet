@@ -1,0 +1,29 @@
+name: ClipViet shared library contract
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "functions/api/library.ts"
+      - "site/watch/direct-player.js"
+      - "site/watch/direct.html"
+      - "migrations/0001_clipviet_library.sql"
+      - "tests/library-storage-contract.test.mjs"
+      - ".github/workflows/library-storage.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  library-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Validate shared library storage contract
+        run: node --test tests/library-storage-contract.test.mjs
+      - name: Validate browser player syntax
+        run: node --input-type=module --check < site/watch/direct-player.js
