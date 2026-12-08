@@ -1,6 +1,5 @@
 interface Env {
   CLIPVIET_LIBRARY_GITHUB_TOKEN?: string;
-  CLIPVIET_LIBRARY_ADMIN_TOKEN?: string;
   CLIPVIET_LIBRARY_BRANCH?: string;
   UNIVERSAL_SOURCES?: KVNamespace;
 }
@@ -91,18 +90,8 @@ async function commitFiles(token: string, branch: string, files: Array<{ path: s
   }
   throw new Error("Library changed concurrently; retry the request.");
 }
-function authorized(request: Request, env: Env): boolean {
-  const expected = env.CLIPVIET_LIBRARY_ADMIN_TOKEN;
-  const supplied = request.headers.get("Authorization") || "";
-  if (!expected || !supplied.startsWith("Bearer ")) return false;
-  const actual = supplied.slice(7);
-  if (actual.length !== expected.length) return false;
-  let diff = 0;
-  for (let i = 0; i < actual.length; i++) diff |= actual.charCodeAt(i) ^ expected.charCodeAt(i);
-  return diff === 0;
-}
 async function rateLimit(request: Request, env: Env, limit = 20): Promise<boolean> {
-  if (!env.UNIVERSAL_SOURCES) return true;
+  if (!env.UNIVERSAL_SOURCES) return false;
   const ip = request.headers.get("CF-Connecting-IP") || "unknown";
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ip));
   const key = "library:write:" + Array.from(new Uint8Array(digest)).map(x => x.toString(16).padStart(2, "0")).join("");
@@ -134,10 +123,10 @@ export const onRequestGet = async ({ request, env }: { request: Request; env: En
 };
 export const onRequestPost = async ({ request, env }: { request: Request; env: Env }) => {
   if (request.headers.get("Origin") !== new URL(request.url).origin) return json({ ok: false, error: "Same-origin request required." }, 403);
-  if (!authorized(request, env)) return json({ ok: false, error: "Admin library token required." }, 401);
   if (!env.CLIPVIET_LIBRARY_GITHUB_TOKEN) return json({ ok: false, error: "Library GitHub token is not configured." }, 503);
   let body: any;
   try { body = await request.json(); } catch { return json({ ok: false, error: "Invalid JSON." }, 400); }
+  if (!env.UNIVERSAL_SOURCES) return json({ ok: false, error: "Server-side rate-limit KV is not configured." }, 503);
   if (!await rateLimit(request, env, body?.action === "history" ? 180 : 20)) return json({ ok: false, error: "Write rate limit reached. Try again in 10 minutes." }, 429);
   const branch = env.CLIPVIET_LIBRARY_BRANCH || "main";
   const now = new Date().toISOString();
