@@ -1,0 +1,12 @@
+name = "clipviet-unified-video-api-preview"
+main = "src/index.js"
+compatibility_date = "2026-12-08"
+workers_dev = true
+preview_urls = true
+
+[vars]
+ENVIRONMENT = "preview"
+# Set these to the existing Preview Worker workers.dev endpoints.
+CATALOG_API_URL = "https://clipviet-catalog-api-preview.<account-subdomain>.workers.dev"
+PLAYBACK_API_URL = "https://clipviet-playback-api-preview.<account-subdomain>.workers.dev"
+ALLOWED_ORIGINS = "https://clipviet-live-preview.pages.dev"
