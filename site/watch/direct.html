@@ -34,23 +34,23 @@
 <header class="topbar"><a class="brand" href="../browse/"><span>Clip<span class="brand-accent">Viet</span><small>.live</small></span></a><nav><a href="../">Trang chủ</a><a href="../browse/">Khám phá</a><a href="./source.html">Player nguồn</a></nav></header>
 <main class="direct-page">
 <p class="eyebrow">CLIPVIET / DIRECT URL PLAYER</p>
-<h1 style="font-size:clamp(24px,5vw,42px);letter-spacing:-1.2px">Phát video bằng URL trực tiếp</h1>
-<p style="color:#999;font-size:12px;line-height:1.8">Dán đường dẫn media HLS, MP4 hoặc WebM mà bạn sở hữu hoặc được phép phát. Player phát trực tiếp từ máy chủ nguồn, không tải video về ClipViet và không đi qua proxy.</p>
+<h1 style="font-size:clamp(24px,5vw,42px);letter-spacing:-1.2px">Universal URL Player · phát video từ trang nguồn</h1>
+<p style="color:#999;font-size:12px;line-height:1.8">Dán URL trang web, bài viết, trang kênh hoặc playlist. ClipViet sẽ quét HTML công khai để tìm thẻ video, nguồn MP4/HLS/WebM, metadata video và iframe nhúng; video được chọn sẽ mở trong khung player mặc định bên dưới.</p>
 <form id="direct-form" class="direct-panel">
-<label for="media-url">URL VIDEO HTTPS</label>
-<input id="media-url" name="url" type="url" inputmode="url" autocomplete="url" placeholder="https://example.com/video.m3u8" required>
+<label for="media-url">URL TRANG WEB / KÊNH / PLAYLIST / VIDEO</label>
+<input id="media-url" name="url" type="url" inputmode="url" autocomplete="url" placeholder="https://example.com/watch-or-channel-page" required>
 <div class="direct-row">
 <label for="media-title">TÊN VIDEO<input id="media-title" name="title" type="text" maxlength="160" placeholder="Video của tôi"></label>
 <label for="media-type">ĐỊNH DẠNG<select id="media-type" name="type"><option value="auto">Tự nhận dạng</option><option value="hls">HLS · M3U8</option><option value="mp4">MP4</option><option value="webm">WebM</option></select></label>
 </div>
 <label class="direct-save"><span><input id="save-source" type="checkbox" style="width:16px;min-height:16px;accent-color:#ef3340;vertical-align:middle"> Lưu URL này trên thiết bị</span><small>Chỉ lưu khi bạn chủ động chọn. URL có thể chứa token truy cập; dữ liệu nằm trong bộ nhớ trình duyệt trên thiết bị này.</small></label>
 <div class="direct-actions"><button type="submit">TẢI LUỒNG VIDEO ▶</button><button class="secondary" id="clear-url" type="button">XÓA</button></div>
-<p class="direct-note">Chỉ URL HTTPS trực tiếp. Trang playlist của website, link nhóm/kênh, trang đăng nhập hoặc link cần vượt DRM/paywall không phải URL media trực tiếp. HLS.js cần máy chủ nguồn cho phép CORS; Safari iPhone có thể dùng HLS native.</p>
+<p class="direct-note">Universal resolver đọc HTML công khai và metadata nhúng. Trang render video hoàn toàn bằng JavaScript, yêu cầu đăng nhập, DRM, chặn iframe hoặc chặn truy cập máy chủ có thể cần connector riêng; không thể bảo đảm mọi website đều hỗ trợ. HLS.js cần nguồn cho phép CORS; Safari iPhone có thể dùng HLS native.</p>
 </form>
 
 <section class="direct-panel batch-panel" aria-labelledby="batch-title">
 <h2 id="batch-title" style="font-size:16px;letter-spacing:.5px">NHẬP HÀNG LOẠT · MARKDOWN</h2>
-<p class="direct-note">Tối đa 100 URL mỗi lần. Mỗi dòng một URL hoặc Markdown link: <code>[Tên video](https://.../video.m3u8)</code>. Hỗ trợ danh sách gạch đầu dòng và URL HTTPS thuần.</p>
+<p class="direct-note">Tối đa 100 URL mỗi lần. Mỗi dòng một URL trang hoặc media, hoặc Markdown link: <code>[Tên video](https://.../video.m3u8)</code>. Hỗ trợ danh sách gạch đầu dòng và URL HTTPS thuần.</p>
 <label for="batch-urls">DANH SÁCH URL</label>
 <textarea id="batch-urls" rows="9" maxlength="500000" spellcheck="false" placeholder="- [Big Buck Bunny](https://example.com/bunny.mp4)&#10;- https://example.com/live/index.m3u8&#10;https://example.com/clip.webm" style="width:100%;min-height:180px;padding:12px;border:1px solid #3a3e49;background:#151821;color:#fff;border-radius:0;font:12px/1.7 ui-monospace,SFMono-Regular,Menlo,monospace;resize:vertical"></textarea>
 <div class="direct-row">
@@ -64,7 +64,7 @@
 </section>
 <section class="direct-library" aria-labelledby="shared-library-title">
 <h2 id="shared-library-title" style="font-size:15px;letter-spacing:.4px">THƯ VIỆN VIDEO CHUNG · REPOSITORY</h2>
-<p class="direct-note">Danh mục này được lưu trong Cloudflare D1 và đồng bộ giữa các thiết bị. Không cần đăng nhập hay nhập token; ClipViet tự đồng bộ qua máy chủ.</p>
+<p class="direct-note">Danh mục nguồn và video tìm được lưu trong Cloudflare D1, đồng bộ giữa các thiết bị. Không cần nhập API key/token.</p>
 <div id="shared-library" class="direct-saved-list"><p class="direct-note">Đang tải thư viện chung…</p></div>
 </section>
 <section class="direct-library" aria-labelledby="shared-history-title">
