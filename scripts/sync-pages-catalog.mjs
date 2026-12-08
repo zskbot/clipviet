@@ -10,15 +10,33 @@ const REQUIRED_CATALOG_FILES = [
 ];
 const REQUIRED_PROVIDER_IDS = ["souavzy", "apiyutu", "lbapi9", "slapibf", "jipinvip1"];
 
-const contractTests = spawnSync(process.execPath, ["--test", "tests/jasna-integration.test.mjs", "tests/maccms-provider.test.mjs", "tests/provider-api-rights-preview.test.mjs", "tests/provider-registry-rights-migration.test.mjs", "tests/video-rights-importer.test.mjs", "tests/empty-catalog-preview.test.mjs"], {
+const contractTestFiles = [
+  "tests/jasna-integration.test.mjs",
+  "tests/maccms-provider.test.mjs",
+  "tests/provider-api-rights-preview.test.mjs",
+  "tests/provider-registry-rights-migration.test.mjs",
+  "tests/video-rights-importer.test.mjs",
+  "tests/empty-catalog-preview.test.mjs",
+  "tests/ezuikit-private-camera.test.mjs"
+];
+console.log("ClipViet Pages preflight: Node " + process.version);
+console.log("Running Preview contract tests: " + contractTestFiles.join(", "));
+const contractTests = spawnSync(process.execPath, ["--test", ...contractTestFiles], {
   encoding: "utf8",
-  timeout: 30000
+  timeout: 30000,
+  maxBuffer: 10 * 1024 * 1024
 });
 if (contractTests.stdout) process.stdout.write(contractTests.stdout);
 if (contractTests.stderr) process.stderr.write(contractTests.stderr);
+console.log("Preview contract test process:", JSON.stringify({
+  status: contractTests.status,
+  signal: contractTests.signal,
+  error: contractTests.error ? String(contractTests.error.message || contractTests.error) : null
+}));
 if (contractTests.error || contractTests.status !== 0) {
   throw new Error("Preview contract tests failed; refusing to publish the Pages build.");
 }
+console.log("Preview contract tests passed. Checking static Pages contracts...");
 
 for (const path of REQUIRED_CATALOG_FILES) {
   const source = await readFile(path, "utf8");
