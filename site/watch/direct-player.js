@@ -232,16 +232,24 @@ async function importBatch() {
     batchProgressValue.textContent = Math.round(((index + 1) / entries.length) * 100) + "%";
     await new Promise((resolve) => setTimeout(resolve, 18));
   }
+  let persisted = 0;
   if (accepted.length) {
     const merged = [...accepted, ...existing.filter((old) => !accepted.some((item) => item.url === old.url))];
-    safeStorageWrite(merged);
-    writeBatchHistory(history);
-    renderSavedSources();
-    renderBatchHistory();
+    if (safeStorageWrite(merged)) {
+      persisted = accepted.length;
+      if (writeBatchHistory(history)) {
+        renderSavedSources();
+        renderBatchHistory();
+      } else {
+        terminal("[warn] URL list saved, but import history could not be written.", "warn");
+      }
+    } else {
+      terminal("[error] Local save failed; these URLs are not counted as successful imports.", "error");
+    }
   }
   batchProgressLabel.textContent = "HOÀN TẤT";
-  batchResult.textContent = "Nhập thành công " + accepted.length + "/" + entries.length + " URL · lỗi " + failed.length + ". URL hợp lệ đã lưu trên thiết bị; chưa xác nhận khả năng phát.";
-  terminal("[done] Imported and saved: " + accepted.length + " · rejected: " + failed.length + ".", accepted.length ? "ok" : "warn");
+  batchResult.textContent = "Lưu thành công " + persisted + "/" + entries.length + " URL · URL lỗi " + failed.length + " · chưa lưu được " + (accepted.length - persisted) + ". Khả năng phát chưa được xác nhận.";
+  terminal("[done] Saved locally: " + persisted + " · invalid: " + failed.length + " · save failed: " + (accepted.length - persisted) + ".", persisted ? "ok" : "warn");
   terminal("[note] Import success means HTTPS URL validation + local save, not playback verification.", "warn");
   batchRunning = false;
   batchConfirm.disabled = false;
