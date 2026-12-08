@@ -7,7 +7,7 @@
 - Source: https://media.w3.org/2010/05/sintel/trailer.mp4
 - Project: https://durian.blender.org/
 - License: Creative Commons Attribution 3.0 (CC BY 3.0), https://creativecommons.org/licenses/by/3.0/
-- Attribution: © Blender Foundation — Sintel, trailer.
+- Attribution: © copyright Blender Foundation | durian.blender.org. Không chỉnh sửa.
 
 The Preview test page displays this attribution beside the player. The clip is used only as a remote QA fixture; it is not imported into the catalog, mirrored, downloaded, or represented as ClipViet-owned content.
 
