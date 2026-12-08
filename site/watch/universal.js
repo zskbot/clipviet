@@ -6,7 +6,7 @@ function playCandidate(candidate){
   const video=document.createElement("video");video.controls=true;video.playsInline=true;video.preload="metadata";video.src=candidate.url;root.append(video);
   status.textContent="Unified Player · "+String(candidate.mediaType||"video").toUpperCase()+" · nguồn trực tiếp. Nhấn Play để phát.";
  }else if(candidate.kind==="embed"){
-  const frame=document.createElement("iframe");frame.src=candidate.url;frame.title=candidate.title||"Video nhúng";frame.allow="autoplay; encrypted-media; picture-in-picture; fullscreen";frame.allowFullscreen=true;frame.referrerPolicy="strict-origin-when-cross-origin";frame.loading="eager";root.append(frame);
+  const frame=document.createElement("iframe");frame.src=candidate.url;frame.title=candidate.title||"Video nhúng";frame.allow="autoplay; encrypted-media; picture-in-picture; fullscreen";frame.allowFullscreen=true;frame.referrerPolicy="strict-origin-when-cross-origin";frame.loading="eager";frame.setAttribute("sandbox","allow-scripts allow-same-origin allow-presentation allow-forms");root.append(frame);
   status.textContent="Unified Player · iframe nhúng. Việc phát phụ thuộc chính sách nhúng của website nguồn.";
  }
 }
