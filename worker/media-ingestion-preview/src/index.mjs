@@ -74,7 +74,8 @@ async function saveRights(request, env) {
   const age = body.performerAgeVerified === true, consent = body.performerConsentVerified === true, distribution = body.distributionRightsVerified === true;
   const hosts = Array.isArray(body.allowedMediaHosts) ? [...new Set(body.allowedMediaHosts.map(x => String(x).toLowerCase()).filter(x => /^[a-z0-9.-]{1,253}$/.test(x) && !x.startsWith(".") && !x.endsWith(".")))].slice(0, 20) : [];
   const evidenceRef = typeof body.evidenceRef === "string" ? body.evidenceRef.trim().slice(0, 500) : "";
-  const expiresAt = typeof body.expiresAt === "string" ? body.expiresAt : "";
+  const expiryTimestamp = typeof body.expiresAt === "string" ? Date.parse(body.expiresAt) : NaN;
+  const expiresAt = Number.isFinite(expiryTimestamp) ? new Date(expiryTimestamp).toISOString() : "";
   if (status === "APPROVED" && (!(canStream || canDownload || canStore) || !evidenceRef || !expiresAt || !Number.isFinite(Date.parse(expiresAt)) || Date.parse(expiresAt) <= Date.now())) {
     return json({ ok: false, error: "Approved rights require at least one explicit permitted use, evidenceRef and a future expiresAt." }, 400);
   }
