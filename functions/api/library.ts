@@ -67,7 +67,7 @@ async function readFile<T>(token: string, branch: string, path: string, fallback
   return JSON.parse(new TextDecoder().decode(bytes)) as T;
 }
 async function commitFiles(token: string, branch: string, files: Array<{ path: string; content: string }>, message: string) {
-  for (let attempt = 0; attempt < 3; attempt++) {
+  for (let attempt = 0; attempt < 1; attempt++) {
     const ref = await githubGet<{ object: { sha: string } }>(token, "/repos/" + OWNER + "/" + REPO + "/git/ref/heads/" + encodeURIComponent(branch));
     const parent = ref.object.sha;
     const commit = await githubGet<{ tree: { sha: string } }>(token, "/repos/" + OWNER + "/" + REPO + "/git/commits/" + parent);
@@ -166,7 +166,7 @@ export const onRequestPost = async ({ request, env }: { request: Request; env: E
       const merged = [...fresh, ...(index.items || [])].slice(0, 10000);
       files.push({ path: "library/index.json", content: JSON.stringify({ ...index, schemaVersion: 1, updatedAt: now, total: merged.length, items: merged }, null, 2) });
       const commit = await commitFiles(env.CLIPVIET_LIBRARY_GITHUB_TOKEN, branch, files, "ClipViet: import " + fresh.length + " video URL(s)");
-      return json({ ok: true, batchId, commit, submitted: input.length, accepted: batchItems.length, saved: fresh.length, duplicates: batchItems.length - fresh.length, invalid, total: merged.length }, 201);
+      return json({ ok: true, batchId, commit, submitted: input.length, accepted: batchItems.length, saved: fresh.length, duplicates: batchItems.length - fresh.length, invalid, videoIds: batchItems.map(item => item.videoId), total: merged.length }, 201);
     }
     if (body?.action === "history") {
       const event = body.event || {};
