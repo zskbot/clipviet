@@ -278,9 +278,9 @@ async function importBatch() {
     try {
       const result = await importToSharedLibrary(accepted.map(item => ({ url: item.url, title: item.title, type: item.type })));
       sharedSaved = result.saved || 0;
-      terminal("[repo] Shared library commit: " + result.commit + " · saved " + sharedSaved + " · duplicates " + result.duplicates, "ok");
+      terminal("[máy chủ] Shared library commit: " + result.commit + " · saved " + sharedSaved + " · duplicates " + result.duplicates, "ok");
       refreshSharedLibrary();
-    } catch (error) { terminal("[repo:error] Shared repository write failed: " + error.message, "error"); }
+    } catch (error) { terminal("[máy chủ:error] Shared máy chủsitory write failed: " + error.message, "error"); }
   }
   let persisted = 0;
   if (accepted.length) {
@@ -299,7 +299,7 @@ refreshSharedLibrary();
     }
   }
   batchProgressLabel.textContent = "HOÀN TẤT";
-  batchResult.textContent = "Lưu cục bộ " + persisted + "/" + entries.length + " · lưu repo chung " + sharedSaved + "/" + accepted.length + " · URL lỗi " + failed.length + ". Khả năng phát chưa được xác nhận.";
+  batchResult.textContent = "Lưu cục bộ " + persisted + "/" + entries.length + " · lưu thư viện chung " + sharedSaved + "/" + accepted.length + " · URL lỗi " + failed.length + ". Khả năng phát chưa được xác nhận.";
   terminal("[done] Saved locally: " + persisted + " · invalid: " + failed.length + " · save failed: " + (accepted.length - persisted) + ".", persisted ? "ok" : "warn");
   terminal("[note] Import success means HTTPS URL validation + local save, not playback verification.", "warn");
   batchRunning = false;
@@ -361,7 +361,7 @@ function loadDirect(url, selectedType) {
   {
     importToSharedLibrary([{ url: url.href, title: titleInput.value.trim(), type: mediaType }])
       .then(result => { currentVideoId = result.videoIds?.[0] || ""; say("Đã ghi URL vào thư viện chung. " + mediaType.toUpperCase() + " sẵn sàng phát."); if (!video.paused && currentVideoId) { playbackState = "playing"; recordSharedPlayback("play_requested"); recordSharedPlayback("playing"); } refreshSharedLibrary(); })
-      .catch(error => say("URL đã nạp vào player nhưng CHƯA lưu repo chung: " + error.message));
+      .catch(error => say("URL đã nạp vào player nhưng CHƯA lưu thư viện chung: " + error.message));
   }
 
   if (mediaType === "hls" && video.canPlayType("application/vnd.apple.mpegurl")) {
