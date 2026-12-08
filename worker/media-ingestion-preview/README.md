@@ -8,7 +8,7 @@ Each provider/video pair has independent rights flags:
 - `can_stream`: playback permission.
 - `can_download`: permission to retrieve a copy.
 - `can_store`: permission to retain that copy.
-- performer age, performer consent and applicable legal age-assurance verification are separate mandatory flags for this media workflow.
+- performer age, performer consent and distribution-rights verification are separate mandatory asset-level flags. Viewer age assurance is a separate playback-time control and must be enforced by the existing Playback/authentication service before any public media URL is issued.
 - evidence reference, allowed media host list and expiry are mandatory.
 
 Download/storage is possible only when all required flags are approved and unexpired. Streaming-only rights do not enqueue a download. Unknown or expired rights stay quarantined. Rights to view do not imply rights to copy or store.
