@@ -1,40 +1,33 @@
 # ClipViet shared library setup (Preview)
 
-The direct player can read the shared catalogue publicly. Writes require two server-side secrets and an admin token entered into the player UI. The GitHub token is never sent to the browser.
+The direct player has no user-facing API key, GitHub token, or admin-token field. Visitors use the player normally. The Pages Function writes to the private GitHub repository using a server-side credential that is never sent to browsers.
 
-## 1. Create a GitHub fine-grained token
+## Server-side configuration
 
-Create a fine-grained personal access token scoped to **only** `WebSandBox/clipviet-library`.
+A private GitHub repository cannot accept anonymous writes. The Preview backend therefore needs one fine-grained GitHub credential stored as a Cloudflare secret. This is a one-time owner-side setup, not something visitors enter.
 
-Required repository permissions:
+Create a fine-grained personal access token scoped to **only** `WebSandBox/clipviet-library`:
 - Contents: Read and write
 - Metadata: Read-only
 
-Do not grant access to other repositories. Do not paste the token into ClipViet or a chat.
-
-## 2. Add Preview-only Cloudflare variables
-
-Cloudflare Dashboard → Workers & Pages → `clipviet-live-preview` → Settings → Variables and Secrets → Preview.
-
-Add these values:
+Cloudflare Dashboard → Workers & Pages → `clipviet-live-preview` → Settings → Variables and Secrets → Preview:
 
 | Name | Type | Value |
 |---|---|---|
-| `CLIPVIET_LIBRARY_GITHUB_TOKEN` | Secret | Fine-grained token from step 1 |
-| `CLIPVIET_LIBRARY_ADMIN_TOKEN` | Secret | A separate random secret, at least 32 characters |
+| `CLIPVIET_LIBRARY_GITHUB_TOKEN` | Secret | Fine-grained token described above |
 | `CLIPVIET_LIBRARY_BRANCH` | Plaintext | `main` |
 
-Save and trigger a new Preview deployment. Do not add these secrets to Production.
+The `UNIVERSAL_SOURCES` KV binding must also be available in Preview. It provides hashed-IP write rate limits; if it is absent, write requests fail closed with HTTP 503 rather than opening an unthrottled public write endpoint.
 
-The existing `UNIVERSAL_SOURCES` KV binding is used for hashed-IP write rate limits when available. If the binding is not configured, admin-token authentication still applies, but the KV-backed rate limit is unavailable.
+Do not add these settings to Production. Never place the GitHub credential in HTML, JavaScript, localStorage, or chat.
 
-## 3. Use the Preview player
+## Use
 
-Open `/watch/direct.html` on the Preview hostname. Enter the value of `CLIPVIET_LIBRARY_ADMIN_TOKEN` in **KẾT NỐI THƯ VIỆN CHUNG**. The page keeps it in the current browser session only.
+Open `/watch/direct.html` on the Preview hostname. No login or token entry is required for visitors.
 
-- Single URL: saves its metadata to the shared repository when loaded into the player.
-- Batch: accepts up to 100 URLs and writes one batch record plus new video records and the catalogue update.
-- Playback: records `play_requested`, `playing`, `paused`, `ended`, and `error`. The `playing` event is emitted only after the browser confirms playback.
+- Single URL: saves metadata to the shared repository when loaded into the player.
+- Batch: accepts up to 100 URLs and writes a batch record, new video records, and the catalogue update.
+- Playback: records `play_requested`, actual `playing`, `paused`, `ended`, and `error`.
 - Read: the shared catalogue and latest 50 playback events are readable across devices without a GitHub login.
 
 ## Storage and safety
@@ -46,9 +39,10 @@ GitHub is a metadata/event archive, not a high-throughput event database. Writes
 ## Verification checklist
 
 - [ ] Preview deployment succeeds for the latest PR commit.
-- [ ] Both secrets are present in the Preview environment.
+- [ ] The GitHub secret and branch variable are present in Preview.
+- [ ] `UNIVERSAL_SOURCES` KV binding is available in Preview.
 - [ ] `GET /api/library` returns `ok: true`.
-- [ ] One authorized URL import appears in `library/index.json`.
+- [ ] One URL import appears in `library/index.json`.
 - [ ] A real `playing` event appears under `library/history/YYYY/MM/`.
 - [ ] The same catalogue/history is visible from another device.
 - [ ] A batch of 100 URLs saves and deduplicates correctly.
