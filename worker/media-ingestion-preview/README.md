@@ -17,7 +17,7 @@ Download/storage is possible only when all required flags are approved and unexp
 
 - `GET /health` — readiness only; no secrets or URLs returned.
 - `POST /v1/admin/rights` — write a per-item rights decision (Bearer `MEDIA_INGESTION_ADMIN_TOKEN`).
-- `POST /v1/admin/jobs` — enqueue an approved item.
+- `POST /v1/admin/jobs` — enqueue an approved item.\n- `POST /v1/admin/revoke` — revoke item rights, purge stored R2 objects and fail pending jobs.
 - `GET /v1/admin/jobs` — inspect recent jobs.
 - `POST /v1/admin/process` — process one queued job manually (Preview only).
 
