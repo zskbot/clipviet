@@ -122,7 +122,7 @@ async function handle(request, env) {
     if (play) {
       return relayJson(playback,
         "/api/playback/providers/" + encodeURIComponent(play[1]) + "/videos/" + encodeURIComponent(play[2]),
-        null);
+        null, corsHeaders);
     }
 
     return json({ ok: false, error: "Route not found." }, 404, corsHeaders);
