@@ -47,14 +47,7 @@
 <div class="direct-actions"><button type="submit">TẢI LUỒNG VIDEO ▶</button><button class="secondary" id="clear-url" type="button">XÓA</button></div>
 <p class="direct-note">Chỉ URL HTTPS trực tiếp. Trang playlist của website, link nhóm/kênh, trang đăng nhập hoặc link cần vượt DRM/paywall không phải URL media trực tiếp. HLS.js cần máy chủ nguồn cho phép CORS; Safari iPhone có thể dùng HLS native.</p>
 </form>
-<section class="direct-panel" aria-labelledby="library-auth-title">
-<h2 id="library-auth-title" style="font-size:15px;letter-spacing:.4px">KẾT NỐI THƯ VIỆN CHUNG</h2>
-<p class="direct-note">Mã quản trị chỉ được giữ trong session Safari hiện tại và gửi qua HTTPS tới API ClipViet. Không dán GitHub token vào đây.</p>
-<label for="library-admin-token">MÃ QUẢN TRỊ THƯ VIỆN (Cloudflare secret: CLIPVIET_LIBRARY_ADMIN_TOKEN)</label>
-<input id="library-admin-token" type="password" autocomplete="off" placeholder="Nhập mã quản trị đã cấu hình trên Cloudflare Preview">
-<div class="direct-actions"><button class="secondary" id="refresh-shared-library" type="button">ĐỒNG BỘ THƯ VIỆN</button></div>
-<p class="direct-note">Mã không có sẵn hoặc sai thì URL vẫn phát được, nhưng không ghi được vào repo chung. Chỉ người có mã quản trị mới được ghi dữ liệu.</p>
-</section>
+
 <section class="direct-panel batch-panel" aria-labelledby="batch-title">
 <h2 id="batch-title" style="font-size:16px;letter-spacing:.5px">NHẬP HÀNG LOẠT · MARKDOWN</h2>
 <p class="direct-note">Tối đa 100 URL mỗi lần. Mỗi dòng một URL hoặc Markdown link: <code>[Tên video](https://.../video.m3u8)</code>. Hỗ trợ danh sách gạch đầu dòng và URL HTTPS thuần.</p>
@@ -71,7 +64,7 @@
 </section>
 <section class="direct-library" aria-labelledby="shared-library-title">
 <h2 id="shared-library-title" style="font-size:15px;letter-spacing:.4px">THƯ VIỆN VIDEO CHUNG · REPOSITORY</h2>
-<p class="direct-note">Danh mục này được đọc từ repo riêng WebSandBox/clipviet-library, dùng chung giữa các thiết bị. Chỉ metadata và URL tham chiếu được lưu, không upload file video.</p>
+<p class="direct-note">Danh mục này được đọc từ repo riêng WebSandBox/clipviet-library, dùng chung giữa các thiết bị. Không cần đăng nhập hay nhập token; ClipViet tự đồng bộ qua máy chủ.</p>
 <div id="shared-library" class="direct-saved-list"><p class="direct-note">Đang tải thư viện chung…</p></div>
 </section>
 <section class="direct-library" aria-labelledby="shared-history-title">
