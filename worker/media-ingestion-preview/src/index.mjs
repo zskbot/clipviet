@@ -19,7 +19,8 @@ export function safeHttpsUrl(raw, allowedHosts) {
   const host = url.hostname.toLowerCase();
   if (/^\d{1,3}(\.\d{1,3}){3}$/.test(host) || host === "localhost" || host.endsWith(".localhost")) return null;
   const allowed = Array.isArray(allowedHosts) ? allowedHosts : [];
-  if (!allowed.some(item => typeof item === "string" && (host === item.toLowerCase() || host.endsWith("." + item.toLowerCase())))) return null;
+  if (host.startsWith("[") || host.includes(":")) return null;
+  if (!allowed.some(item => typeof item === "string" && host === item.trim().toLowerCase())) return null;
   return url;
 }
 function json(data, status = 200) { return new Response(JSON.stringify(data), { status, headers: JSON_HEADERS }); }
@@ -59,7 +60,7 @@ async function readRights(db, providerId, videoId) {
   return db.prepare("SELECT * FROM media_rights WHERE provider_id=? AND video_id=?").bind(providerId, videoId).first();
 }
 export function rightsAllowIngest(rights) {
-  if (!rights || rights.status !== "APPROVED" || rights.can_download !== 1 || rights.can_store !== 1 || rights.can_stream !== 1) return false;
+  if (!rights || rights.status !== "APPROVED" || rights.can_download !== 1 || rights.can_store !== 1) return false;
   if (rights.performer_age_verified !== 1 || rights.performer_consent_verified !== 1 || rights.distribution_rights_verified !== 1) return false;
   if (!rights.expires_at || Date.parse(rights.expires_at) <= Date.now()) return false;
   return true;
@@ -74,8 +75,8 @@ async function saveRights(request, env) {
   const hosts = Array.isArray(body.allowedMediaHosts) ? [...new Set(body.allowedMediaHosts.map(x => String(x).toLowerCase()).filter(x => /^[a-z0-9.-]{1,253}$/.test(x) && !x.startsWith(".") && !x.endsWith(".")))].slice(0, 20) : [];
   const evidenceRef = typeof body.evidenceRef === "string" ? body.evidenceRef.trim().slice(0, 500) : "";
   const expiresAt = typeof body.expiresAt === "string" ? body.expiresAt : "";
-  if (status === "APPROVED" && (!canStream || !evidenceRef || !expiresAt || !Number.isFinite(Date.parse(expiresAt)) || Date.parse(expiresAt) <= Date.now())) {
-    return json({ ok: false, error: "Approved rights require stream permission, evidenceRef and a future expiresAt." }, 400);
+  if (status === "APPROVED" && (!(canStream || (canDownload && canStore)) || !evidenceRef || !expiresAt || !Number.isFinite(Date.parse(expiresAt)) || Date.parse(expiresAt) <= Date.now())) {
+    return json({ ok: false, error: "Approved rights require at least one explicit permitted use, evidenceRef and a future expiresAt." }, 400);
   }
   if (canStore && (!canDownload || hosts.length === 0)) return json({ ok: false, error: "Storage requires download permission and an explicit media-host allowlist." }, 400);
   const now = new Date().toISOString();
@@ -84,7 +85,7 @@ async function saveRights(request, env) {
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
     ON CONFLICT(provider_id,video_id) DO UPDATE SET status=excluded.status,can_stream=excluded.can_stream,can_download=excluded.can_download,can_store=excluded.can_store,performer_age_verified=excluded.performer_age_verified,performer_consent_verified=excluded.performer_consent_verified,distribution_rights_verified=excluded.distribution_rights_verified,allowed_hosts_json=excluded.allowed_hosts_json,evidence_ref=excluded.evidence_ref,expires_at=excluded.expires_at,updated_at=excluded.updated_at`)
     .bind(providerId,videoId,status,Number(canStream),Number(canDownload),Number(canStore),Number(age),Number(consent),Number(distribution),JSON.stringify(hosts),evidenceRef,expiresAt || null,now).run();
-  return json({ ok: true, providerId, videoId, status, ingestEligible: status === "APPROVED" && canStream && canDownload && canStore && age && consent && distribution && hosts.length > 0 });
+  return json({ ok: true, providerId, videoId, status, ingestEligible: status === "APPROVED" && canDownload && canStore && age && consent && distribution && hosts.length > 0, streamEligible: status === "APPROVED" && canStream && age && consent && distribution });
 }
 async function enqueue(request, env) {
   const body = await request.json();
@@ -115,12 +116,36 @@ async function revokeMedia(request, env) {
   await env.DB.prepare("UPDATE media_jobs SET status='FAILED',error_code='RIGHTS_REVOKED',updated_at=? WHERE provider_id=? AND video_id=? AND status IN ('QUEUED','PROCESSING')").bind(now,providerId,videoId).run();
   return json({ ok: true, providerId, videoId, revoked: true, objectsDeleted: deleted });
 }
+function boundedStream(body, maxBytes) {
+  const reader = body.getReader();
+  let total = 0;
+  const stream = new ReadableStream({
+    async pull(controller) {
+      try {
+        const chunk = await reader.read();
+        if (chunk.done) { controller.close(); return; }
+        total += chunk.value.byteLength;
+        if (total > maxBytes) {
+          await reader.cancel("MEDIA_STREAM_SIZE_LIMIT_EXCEEDED");
+          controller.error(new Error("MEDIA_STREAM_SIZE_LIMIT_EXCEEDED"));
+          return;
+        }
+        controller.enqueue(chunk.value);
+      } catch (error) { controller.error(error); }
+    },
+    cancel(reason) { return reader.cancel(reason); }
+  });
+  return { stream, getBytes: () => total };
+}
 async function processOne(env) {
   if (!env.DB || !env.MEDIA_BUCKET) throw new Error("DB_OR_MEDIA_BUCKET_NOT_CONFIGURED");
+  const now = new Date().toISOString();
+  const staleBefore = new Date(Date.now() - 30 * 60 * 1000).toISOString();
+  await env.DB.prepare("UPDATE media_jobs SET status='FAILED',error_code='PROCESSING_TIMEOUT',updated_at=? WHERE status='PROCESSING' AND updated_at<?").bind(now,staleBefore).run();
   const job = await env.DB.prepare("SELECT * FROM media_jobs WHERE status='QUEUED' ORDER BY created_at LIMIT 1").first();
   if (!job) return { processed: false, reason: "queue-empty" };
-  const now = new Date().toISOString();
-  await env.DB.prepare("UPDATE media_jobs SET status='PROCESSING',attempts=attempts+1,updated_at=? WHERE id=? AND status='QUEUED'").bind(now,job.id).run();
+  const claim = await env.DB.prepare("UPDATE media_jobs SET status='PROCESSING',attempts=attempts+1,updated_at=? WHERE id=? AND status='QUEUED' AND NOT EXISTS (SELECT 1 FROM media_jobs WHERE status='PROCESSING' AND id<>?)").bind(now,job.id,job.id).run();
+  if (!claim.meta || claim.meta.changes !== 1) return { processed: false, reason: "another-job-is-processing" };
   try {
     const rights = await readRights(env.DB,job.provider_id,job.video_id);
     if (!rightsAllowIngest(rights)) throw new Error("RIGHTS_REVOKED_OR_EXPIRED");
@@ -137,7 +162,17 @@ async function processOne(env) {
     const usage = await env.DB.prepare("SELECT COALESCE(SUM(size_bytes),0) AS bytes,COUNT(*) AS objects FROM media_objects WHERE status='STORED'").first();
     if (Number(usage?.bytes || 0) + length > MAX_BUCKET_BYTES || Number(usage?.objects || 0) >= MAX_OBJECTS) throw new Error("PREVIEW_STORAGE_QUOTA_REACHED");
     const key = "licensed/" + job.provider_id + "/" + job.video_id + "/" + crypto.randomUUID() + (type === "video/webm" ? ".webm" : ".mp4");
-    const object = await env.MEDIA_BUCKET.put(key,response.body,{ httpMetadata:{ contentType:type, cacheControl:"private, no-store" }, customMetadata:{ providerId:job.provider_id, videoId:job.video_id, rightsExpiresAt:rights.expires_at } });
+    const stream = boundedStream(response.body, MAX_OBJECT_BYTES);
+    const object = await env.MEDIA_BUCKET.put(key,stream.stream,{ httpMetadata:{ contentType:type, cacheControl:"private, no-store" }, customMetadata:{ providerId:job.provider_id, videoId:job.video_id, rightsExpiresAt:rights.expires_at } });
+    if (stream.getBytes() !== length) {
+      await env.MEDIA_BUCKET.delete(key);
+      throw new Error("MEDIA_CONTENT_LENGTH_MISMATCH");
+    }
+    const latestRights = await readRights(env.DB,job.provider_id,job.video_id);
+    if (!rightsAllowIngest(latestRights)) {
+      await env.MEDIA_BUCKET.delete(key);
+      throw new Error("RIGHTS_REVOKED_DURING_INGESTION");
+    }
     await env.DB.prepare("INSERT INTO media_objects (provider_id,video_id,object_key,size_bytes,content_type,etag,status,created_at) VALUES (?,?,?,?,?,?,'STORED',?)").bind(job.provider_id,job.video_id,key,length,type,object?.etag || null,new Date().toISOString()).run();
     await env.DB.prepare("UPDATE media_jobs SET status='STORED',object_key=?,size_bytes=?,error_code=NULL,updated_at=? WHERE id=?").bind(key,length,new Date().toISOString(),job.id).run();
     return { processed:true,jobId:job.id,status:"STORED",bytes:length };
