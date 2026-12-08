@@ -68,7 +68,7 @@ async function saveRights(request, env) {
   const body = await request.json();
   const providerId = safeProviderId(body.providerId), videoId = safeVideoId(body.videoId);
   if (!providerId || !videoId) return json({ ok: false, error: "Invalid providerId or videoId." }, 400);
-  const status = body.status === "APPROVED" ? "APPROVED" : "QUARANTINED";
+  const status = body.status === "APPROVED" ? "APPROVED" : body.status === "REVOKED" ? "REVOKED" : "QUARANTINED";
   const canStream = body.canStream === true, canDownload = body.canDownload === true, canStore = body.canStore === true;
   const age = body.performerAgeVerified === true, consent = body.performerConsentVerified === true, distribution = body.distributionRightsVerified === true;
   const hosts = Array.isArray(body.allowedMediaHosts) ? [...new Set(body.allowedMediaHosts.map(x => String(x).toLowerCase()).filter(x => /^[a-z0-9.-]{1,253}$/.test(x) && !x.startsWith(".") && !x.endsWith(".")))].slice(0, 20) : [];
@@ -84,7 +84,7 @@ async function saveRights(request, env) {
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
     ON CONFLICT(provider_id,video_id) DO UPDATE SET status=excluded.status,can_stream=excluded.can_stream,can_download=excluded.can_download,can_store=excluded.can_store,performer_age_verified=excluded.performer_age_verified,performer_consent_verified=excluded.performer_consent_verified,distribution_rights_verified=excluded.distribution_rights_verified,allowed_hosts_json=excluded.allowed_hosts_json,evidence_ref=excluded.evidence_ref,expires_at=excluded.expires_at,updated_at=excluded.updated_at`)
     .bind(providerId,videoId,status,Number(canStream),Number(canDownload),Number(canStore),Number(age),Number(consent),Number(distribution),JSON.stringify(hosts),evidenceRef,expiresAt || null,now).run();
-  return json({ ok: true, providerId, videoId, status, ingestEligible: status === "APPROVED" && canStream && canDownload && canStore && age && consent && distribution && canDownload && canStore && hosts.length > 0 });
+  return json({ ok: true, providerId, videoId, status, ingestEligible: status === "APPROVED" && canStream && canDownload && canStore && age && consent && distribution && hosts.length > 0 });
 }
 async function enqueue(request, env) {
   const body = await request.json();
