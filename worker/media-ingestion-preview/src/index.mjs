@@ -98,6 +98,23 @@ async function enqueue(request, env) {
   await env.DB.prepare("INSERT INTO media_jobs (id,provider_id,video_id,status,attempts,created_at,updated_at) VALUES (?,?,?,'QUEUED',0,?,?)").bind(id,providerId,videoId,now,now).run();
   return json({ ok: true, jobId: id, status: "QUEUED" }, 202);
 }
+async function revokeMedia(request, env) {
+  if (!env.DB || !env.MEDIA_BUCKET) return json({ ok: false, error: "DB_OR_MEDIA_BUCKET_NOT_CONFIGURED" }, 503);
+  const body = await request.json();
+  const providerId = safeProviderId(body.providerId), videoId = safeVideoId(body.videoId);
+  if (!providerId || !videoId) return json({ ok: false, error: "Invalid providerId or videoId." }, 400);
+  const now = new Date().toISOString();
+  await env.DB.prepare("UPDATE media_rights SET status='REVOKED',can_stream=0,can_download=0,can_store=0,updated_at=? WHERE provider_id=? AND video_id=?").bind(now,providerId,videoId).run();
+  const rows = await env.DB.prepare("SELECT object_key FROM media_objects WHERE provider_id=? AND video_id=? AND status='STORED'").bind(providerId,videoId).all();
+  let deleted = 0;
+  for (const row of rows.results || []) {
+    await env.MEDIA_BUCKET.delete(row.object_key);
+    deleted++;
+  }
+  await env.DB.prepare("UPDATE media_objects SET status='REVOKED' WHERE provider_id=? AND video_id=? AND status='STORED'").bind(providerId,videoId).run();
+  await env.DB.prepare("UPDATE media_jobs SET status='FAILED',error_code='RIGHTS_REVOKED',updated_at=? WHERE provider_id=? AND video_id=? AND status IN ('QUEUED','PROCESSING')").bind(now,providerId,videoId).run();
+  return json({ ok: true, providerId, videoId, revoked: true, objectsDeleted: deleted });
+}
 async function processOne(env) {
   if (!env.DB || !env.MEDIA_BUCKET) throw new Error("DB_OR_MEDIA_BUCKET_NOT_CONFIGURED");
   const job = await env.DB.prepare("SELECT * FROM media_jobs WHERE status='QUEUED' ORDER BY created_at LIMIT 1").first();
@@ -135,7 +152,7 @@ async function handle(request, env) {
   if (request.method === "OPTIONS") return new Response(null,{status:204,headers:{"access-control-allow-origin":"*","access-control-allow-methods":"GET,POST,OPTIONS","access-control-allow-headers":"Authorization,Content-Type","access-control-max-age":"600"}});
   if (path === "/health" && request.method === "GET") return json({ok:true,service:"clipviet-media-ingestion-preview",environment:env.ENVIRONMENT || "preview",storageConfigured:Boolean(env.MEDIA_BUCKET),databaseConfigured:Boolean(env.DB),ingestionEnabled:env.MEDIA_INGESTION_ENABLED === "true",formats:["mp4","webm"],hls:"stream-only"});
   if (!authorized(request,env)) return json({ok:false,error:"Admin authorization required."},401);
-  if (path === "/v1/admin/rights" && request.method === "POST") return saveRights(request,env);
+  if (path === "/v1/admin/rights" && request.method === "POST") return saveRights(request,env);\n  if (path === "/v1/admin/revoke" && request.method === "POST") return revokeMedia(request,env);
   if (path === "/v1/admin/jobs" && request.method === "POST") {
     if (env.MEDIA_INGESTION_ENABLED !== "true") return json({ok:false,error:"Preview ingestion is disabled until storage billing and bindings are explicitly configured."},503);
     return enqueue(request,env);
