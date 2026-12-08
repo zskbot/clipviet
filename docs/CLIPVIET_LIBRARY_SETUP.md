@@ -19,7 +19,7 @@ The migration is `migrations/0001_clipviet_library.sql`. It creates only namespa
 ## Runtime behavior
 
 - Single URL: saves a normalized video row to D1.
-- Batch: accepts up to 100 URLs, deduplicates by canonical HTTPS URL, and writes video rows plus one batch record in a D1 batch.
+- Batch: accepts up to 100 URLs, deduplicates by canonical HTTPS URL, and writes video rows in 10-row chunks plus one batch record in a D1 transaction, staying below the SQLite bind-variable ceiling.
 - Playback: stores `play_requested`, actual `playing`, `paused`, `ended`, and `error` events.
 - Shared read: catalogue and latest 50 history events are visible across devices using the same Preview hostname.
 - History is retained without automatic expiry.
