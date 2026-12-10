@@ -1,0 +1,44 @@
+name: ClipViet integrated adapter Preview CI
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "lib/applecms-core.mjs"
+      - "lib/maccms-provider.mjs"
+      - "workers/catalog-api/**"
+      - "workers/catalog-metadata-preview/**"
+      - "site/watch/source-player.js"
+      - "site/diagnostics/hls-fixture.*"
+      - "tests/applecms-*.test.mjs"
+      - "tests/maccms-provider.test.mjs"
+      - "docs/engineering/clipviet-integrated-preview.md"
+      - ".github/workflows/clipviet-integrated-preview.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  adapter-and-player:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Run AppleCMS adapter contract tests (fixtures only)
+        run: node --test tests/applecms-core.test.mjs tests/applecms-runtime-adapter.test.mjs tests/maccms-provider.test.mjs
+      - name: Validate runtime and browser JavaScript syntax
+        run: |
+          set -eu
+          node --check lib/applecms-core.mjs
+          node --check lib/maccms-provider.mjs
+          node --check workers/catalog-api/applecms.js
+          node --check workers/catalog-metadata-preview/index.js
+          node --check site/watch/source-player.js
+          node --check site/diagnostics/hls-fixture.js

@@ -148,8 +148,8 @@ function play() {
     say("Video đã sẵn sàng. Nhấn Play trên trình phát.");
   };
   watchdog = setTimeout(() => {
-    if (video.readyState < 2 || video.videoWidth === 0) failed("Quá 25 giây chưa nhận được khung hình.");
-  }, 25000);
+    if (video.readyState < 2 || video.videoWidth === 0) failed("Quá 12 giây chưa nhận được khung hình.");
+  }, 12000);
   video.onloadeddata = markReady;
   video.onplaying = () => {
     markReady();

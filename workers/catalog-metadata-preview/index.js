@@ -1,3 +1,4 @@
+import { parseAppleCmsPlayLines, filterAppleCmsLeafCategories } from "../../lib/applecms-core.mjs";
 const PROVIDERS = [
   { id: "souavzy", name: "Souavzy · Main", role: "primary", envKey: "APPLECMS_SOUAVZY_URL", host: "api.souavzy.vip" },
   { id: "apiyutu", name: "ApiYutu · Backup 1", role: "backup", envKey: "APPLECMS_APIYUTU_URL", host: "apiyutu.com" },
@@ -7,7 +8,6 @@ const PROVIDERS = [
 ];
 const EXCLUDED_AGE_LABEL = /(?:học[\s_-]*sinh|nữ[\s_-]*sinh|nam[\s_-]*sinh|thiếu[\s_-]*niên|vị[\s_-]*thành[\s_-]*niên|under[\s_-]*age|minor|loli|shota|school[\s_-]*(?:girl|boy|student)|teen[\s_-]*(?:girl|boy))/i;
 const HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=30", "x-content-type-options": "nosniff" };
-const PAGE_SIZE = 30;
 const RIGHTS_USES = new Set(["metadata_only", "official_embed", "owner_hosted_stream", "redistribute"]);
 const PLAYBACK_MODES = new Set(["metadata_only", "official_embed", "owner_hosted_stream"]);
 function parseRegistry(raw) {
@@ -61,7 +61,7 @@ function providerStatus(provider, env) {
     id: provider.id, name: provider.name, role: provider.role,
     protocol: "AppleCMS V10", configured, rightsApproved: approved,
     playbackMode: approved ? rights.playbackMode : "none",
-    status: !configured ? "NOT_CONFIGURED" : !approved ? "PENDING_RIGHTS" :
+    status: !approved ? "PENDING_RIGHTS" :
       rights.playbackMode === "metadata_only" ? "METADATA_ONLY" : "PLAYBACK_APPROVED",
     operationalState: "NOT_CHECKED"
   };
@@ -73,7 +73,7 @@ function corsOrigin(request) {
   if (!origin) return "";
   try {
     const u = new URL(origin), h = u.hostname.toLowerCase();
-    if (u.protocol === "https:" && !u.username && !u.password && (h.endsWith(".clipviet-live-independent-preview.pages.dev") || h.endsWith(".clipviet-live-preview.pages.dev")) && h.split(".").length === 4) return origin;
+    if (u.protocol === "https:" && !u.username && !u.password && (h.endsWith(".clipviet-live-independent-preview.pages.dev") || h.endsWith(".clipviet-live-preview.pages.dev") || h.endsWith(".clipviet-live-qa.pages.dev")) && h.split(".").length === 4) return origin;
   } catch {}
   return null;
 }
@@ -136,14 +136,12 @@ async function fetchAppleCms(p, params) {
 async function categories(id, env) {
   const p = getProvider(id, env);
   const payload = await fetchAppleCms(p, { ac: "list" });
-  const all = (payload.class || []).filter(x => !EXCLUDED_AGE_LABEL.test(String(x.type_name || ""))).map(x => ({ id: Number(x.type_id) || 0, parentId: Number(x.type_pid) || 0, name: String(x.type_name || "") })).filter(x => x.id && x.name);
-  const parentIds = new Set(all.map(x => x.parentId).filter(Boolean));
-  return all.filter(x => !parentIds.has(x.id));
+  return filterAppleCmsLeafCategories(payload.class);
 }
 async function videos(id, url, env) {
   const p = getProvider(id, env);
   const page = Math.max(1, Math.min(1000000, Number.parseInt(url.searchParams.get("page") || "1", 10) || 1));
-  const params = { ac: "detail", pg: page, limit: PAGE_SIZE };
+  const params = { ac: "detail", pg: page };
   const categoryId = url.searchParams.get("categoryId");
   const keyword = url.searchParams.get("keyword") || url.searchParams.get("wd");
   if (categoryId) params.t = String(categoryId).slice(0, 20);
@@ -151,7 +149,7 @@ async function videos(id, url, env) {
   const payload = await fetchAppleCms(p, params);
   const rightsRegistry = parseRegistry(env.VIDEO_VIDEO_RIGHTS_JSON);
   const items = (payload.list || []).map(row => mapMetadata(p, row, rightsRegistry)).filter(Boolean);
-  return { provider: activeProviderStatus(p), items, page: Number(payload.page) || page, pageCount: Number(payload.pagecount) || 0, total: Number(payload.total) || 0, limit: Number(payload.limit) || PAGE_SIZE, playbackEnabled: false, catalogMode: p.rights.playbackMode === "metadata_only" ? "metadata-only" : "rights-scoped" };
+  return { provider: activeProviderStatus(p), items, page: Number(payload.page) || page, pageCount: Number(payload.pagecount) || 0, total: Number(payload.total) || 0, limit: Number(payload.limit) || items.length, playbackEnabled: false, catalogMode: p.rights.playbackMode === "metadata_only" ? "metadata-only" : "rights-scoped" };
 }
 function parseAuthorizedPlayback(row, provider, videoId, env) {
   const approval = videoRecord(env, provider.id, videoId);
@@ -172,17 +170,10 @@ function parseAuthorizedPlayback(row, provider, videoId, env) {
     if (!allowed(embed, provider.rights.embedHosts)) throw Object.assign(new Error("Official embed host is not approved"), { status: 403, code: "OFFICIAL_EMBED_NOT_AVAILABLE" });
     return { providerId: provider.id, videoId, playbackMode: mode, sources: [{ name: "Official embed", url: new URL(embed).href }] };
   }
-  const lines = String(row.vod_play_url || "").split("$$");
-  const names = String(row.vod_play_from || "").split("$$");
-  const sources = lines.map((line, index) => ({
-    name: String(names[index] || "Playback " + (index + 1)),
-    episodes: line.split("#").map((entry, episodeIndex) => {
-      const cut = entry.lastIndexOf("$");
-      if (cut < 1) return null;
-      const url = entry.slice(cut + 1).trim();
-      if (!allowed(url, provider.rights.mediaHosts)) return null;
-      return { name: entry.slice(0, cut).trim() || "Episode " + (episodeIndex + 1), url: new URL(url).href };
-    }).filter(Boolean)
+  const sources = parseAppleCmsPlayLines(row.vod_play_url, row.vod_play_from).map(line => ({
+    name: line.lineName,
+    episodes: line.episodes.filter(episode => allowed(episode.url, provider.rights.mediaHosts))
+      .map(episode => ({ name: episode.name, url: episode.url }))
   })).filter(line => line.episodes.length);
   if (!sources.length) throw Object.assign(new Error("No source URL matches the approved media host list"), { status: 403, code: "MEDIA_HOST_NOT_APPROVED" });
   return { providerId: provider.id, videoId, playbackMode: mode, delivery: "direct-browser", sources };

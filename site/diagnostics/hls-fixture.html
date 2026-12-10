@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#08090d">
+<title>HLS Fixture QA — ClipViet</title>
+<style>
+:root{color-scheme:dark;background:#08090d;color:#f4f4f5;font:14px/1.6 system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0;padding:24px 16px}.wrap{max-width:860px;margin:auto}
+h1{font-size:clamp(24px,5vw,36px);margin:0 0 8px}.muted{color:#a1a1aa}
+video{display:block;width:100%;aspect-ratio:16/9;background:#000;border:1px solid #333;margin:20px 0}
+button{background:#f4f4f5;color:#111;padding:12px 16px;border:0;font-weight:700}
+#fixture-result{margin-top:16px;padding:12px;border:1px solid #444}
+#fixture-result[data-state=pass]{border-color:#238b57}#fixture-result[data-state=fail]{border-color:#b45309}
+code{font-family:ui-monospace,monospace}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1.6.15/dist/hls.min.js" defer></script>
+<script src="./hls-fixture.js" defer></script>
+</head>
+<body><main class="wrap">
+<p class="muted">CLIPVIET / LOCAL SYNTHETIC MEDIA TEST</p>
+<h1>HLS fixture — route switch & cleanup</h1>
+<p class="muted">Chỉ dùng một đoạn video đen tổng hợp được nhúng trong trang. Không gọi upstream provider, không dùng nội dung bên thứ ba.</p>
+<video id="fixture-video" controls playsinline webkit-playsinline preload="metadata"></video>
+<button id="fixture-switch" type="button">ĐỔI TUYẾN</button>
+<p id="fixture-status" role="status" aria-live="polite">Đang khởi tạo…</p>
+<div id="fixture-result" data-state="pending">Chưa có kết quả kiểm thử.</div>
+<ul>
+<li>Route đầu tiên cố ý lỗi để kiểm tra trạng thái lỗi.</li>
+<li>Đổi tuyến sang fixture HLS nội bộ để kiểm tra tải manifest/segment.</li>
+<li>Watchdog 12 giây kiểm tra <code>readyState ≥ 2</code> và <code>videoWidth &gt; 0</code>.</li>
+<li>Đổi tuyến và rời trang sẽ hủy HLS instance, timer và media source.</li>
+</ul>
+</main></body></html>

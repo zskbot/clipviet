@@ -10,7 +10,7 @@ const REQUIRED_CATALOG_FILES = [
 ];
 const REQUIRED_PROVIDER_IDS = ["souavzy", "apiyutu", "lbapi9", "slapibf", "jipinvip1"];
 
-const contractTests = spawnSync(process.execPath, ["--test", "tests/jasna-integration.test.mjs", "tests/maccms-provider.test.mjs", "tests/provider-registry-rights-migration.test.mjs", "tests/video-rights-importer.test.mjs"], {
+const contractTests = spawnSync(process.execPath, ["--test", "tests/jasna-integration.test.mjs", "tests/applecms-core.test.mjs", "tests/applecms-runtime-adapter.test.mjs", "tests/maccms-provider.test.mjs", "tests/provider-registry-rights-migration.test.mjs", "tests/video-rights-importer.test.mjs"], {
   encoding: "utf8",
   timeout: 30000
 });
@@ -85,6 +85,24 @@ try {
   throw new Error("Refusing Pages build: stale site/data/catalog.json exists. Runtime Worker API is the only catalog source.");
 } catch (error) {
   if (error?.code !== "ENOENT") throw error;
+}
+
+const syntaxFiles = [
+  "lib/applecms-core.mjs",
+  "lib/maccms-provider.mjs",
+  "workers/catalog-api/applecms.js",
+  "workers/catalog-metadata-preview/index.js",
+  "scripts/probe-applecms-sources.mjs",
+  "site/watch/source-player.js",
+  "site/diagnostics/hls-fixture.js"
+];
+for (const path of syntaxFiles) {
+  const syntax = spawnSync(process.execPath, ["--check", path], { encoding: "utf8", timeout: 10000 });
+  if (syntax.stdout) process.stdout.write(syntax.stdout);
+  if (syntax.stderr) process.stderr.write(syntax.stderr);
+  if (syntax.error || syntax.status !== 0) {
+    throw new Error("Preview syntax check failed for " + path);
+  }
 }
 
 console.log(JSON.stringify({
