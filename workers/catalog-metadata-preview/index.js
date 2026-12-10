@@ -7,7 +7,6 @@ const PROVIDERS = [
 ];
 const EXCLUDED_AGE_LABEL = /(?:học[\s_-]*sinh|nữ[\s_-]*sinh|nam[\s_-]*sinh|thiếu[\s_-]*niên|vị[\s_-]*thành[\s_-]*niên|under[\s_-]*age|minor|loli|shota|school[\s_-]*(?:girl|boy|student)|teen[\s_-]*(?:girl|boy))/i;
 const HEADERS = { "content-type": "application/json; charset=utf-8", "cache-control": "public, max-age=30", "x-content-type-options": "nosniff" };
-const PAGE_SIZE = 30;
 const RIGHTS_USES = new Set(["metadata_only", "official_embed", "owner_hosted_stream", "redistribute"]);
 const PLAYBACK_MODES = new Set(["metadata_only", "official_embed", "owner_hosted_stream"]);
 function parseRegistry(raw) {
@@ -138,12 +137,12 @@ async function categories(id, env) {
   const payload = await fetchAppleCms(p, { ac: "list" });
   const all = (payload.class || []).filter(x => !EXCLUDED_AGE_LABEL.test(String(x.type_name || ""))).map(x => ({ id: Number(x.type_id) || 0, parentId: Number(x.type_pid) || 0, name: String(x.type_name || "") })).filter(x => x.id && x.name);
   const parentIds = new Set(all.map(x => x.parentId).filter(Boolean));
-  return all.filter(x => !parentIds.has(x.id));
+  return all.filter(x => x.parentId !== 0 && !parentIds.has(x.id));
 }
 async function videos(id, url, env) {
   const p = getProvider(id, env);
   const page = Math.max(1, Math.min(1000000, Number.parseInt(url.searchParams.get("page") || "1", 10) || 1));
-  const params = { ac: "detail", pg: page, limit: PAGE_SIZE };
+  const params = { ac: "detail", pg: page };
   const categoryId = url.searchParams.get("categoryId");
   const keyword = url.searchParams.get("keyword") || url.searchParams.get("wd");
   if (categoryId) params.t = String(categoryId).slice(0, 20);
@@ -151,7 +150,7 @@ async function videos(id, url, env) {
   const payload = await fetchAppleCms(p, params);
   const rightsRegistry = parseRegistry(env.VIDEO_VIDEO_RIGHTS_JSON);
   const items = (payload.list || []).map(row => mapMetadata(p, row, rightsRegistry)).filter(Boolean);
-  return { provider: activeProviderStatus(p), items, page: Number(payload.page) || page, pageCount: Number(payload.pagecount) || 0, total: Number(payload.total) || 0, limit: Number(payload.limit) || PAGE_SIZE, playbackEnabled: false, catalogMode: p.rights.playbackMode === "metadata_only" ? "metadata-only" : "rights-scoped" };
+  return { provider: activeProviderStatus(p), items, page: Number(payload.page) || page, pageCount: Number(payload.pagecount) || 0, total: Number(payload.total) || 0, limit: Number(payload.limit) || 0, playbackEnabled: false, catalogMode: p.rights.playbackMode === "metadata_only" ? "metadata-only" : "rights-scoped" };
 }
 function parseAuthorizedPlayback(row, provider, videoId, env) {
   const approval = videoRecord(env, provider.id, videoId);
@@ -172,13 +171,14 @@ function parseAuthorizedPlayback(row, provider, videoId, env) {
     if (!allowed(embed, provider.rights.embedHosts)) throw Object.assign(new Error("Official embed host is not approved"), { status: 403, code: "OFFICIAL_EMBED_NOT_AVAILABLE" });
     return { providerId: provider.id, videoId, playbackMode: mode, sources: [{ name: "Official embed", url: new URL(embed).href }] };
   }
-  const lines = String(row.vod_play_url || "").split("$$");
-  const names = String(row.vod_play_from || "").split("$$");
+  const lines = String(row.vod_play_url || "").split("$$$");
+  const names = String(row.vod_play_from || "").split("$$$");
   const sources = lines.map((line, index) => ({
     name: String(names[index] || "Playback " + (index + 1)),
     episodes: line.split("#").map((entry, episodeIndex) => {
-      const cut = entry.lastIndexOf("$");
-      if (cut < 1) return null;
+      const mediaStart = entry.indexOf("https://");
+      const cut = mediaStart > 0 ? entry.lastIndexOf("$", mediaStart - 1) : -1;
+      if (cut < 0) return null;
       const url = entry.slice(cut + 1).trim();
       if (!allowed(url, provider.rights.mediaHosts)) return null;
       return { name: entry.slice(0, cut).trim() || "Episode " + (episodeIndex + 1), url: new URL(url).href };
