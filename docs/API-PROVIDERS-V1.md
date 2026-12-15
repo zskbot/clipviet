@@ -40,7 +40,7 @@ Base path: `/api/providers/applecms`
 |---|---|---|
 | GET | `/status` | Provider configuration and rights state |
 | GET | `/categories?sourceId=souavzy` | Category tree; response contains leaf categories |
-| GET | `/videos?sourceId=souavzy&page=1&limit=30&categoryId=12&keyword=...` | Paginated, rights-approved metadata |
+| GET | `/videos?sourceId=souavzy&page=1&categoryId=12&keyword=...` | Paginated, rights-approved metadata |
 | GET | `/videos/{videoId}?sourceId=souavzy` | One video's approved metadata; contains no media URLs |
 | GET | `/videos/{videoId}/playback?sourceId=souavzy` | Separate playback information endpoint; forbidden until provider and video have matching rights |
 
@@ -66,7 +66,7 @@ Root categories are grouping nodes. The API returns leaf categories so the UI do
 
 Upstream request: `GET {BASE}?ac=detail&pg=1&t=12&wd=keyword`
 
-Supported query parameters: `sourceId` (required), `page` (default 1), `limit` (1–100), `categoryId`, `keyword`.
+Supported query parameters: `sourceId` (required), `page` (default 1), `categoryId`, `keyword`. The upstream provider controls page size; the adapter returns the source `limit` and must not force a shared page size.
 
 The adapter maps `vod_id`, `vod_name`, `type_id`, `type_name`, `vod_pic`, `vod_year`, `vod_area`, `vod_lang`, `vod_duration`, `vod_content`, `vod_pubdate`, `vod_time`, and `vod_hits`. Every item is source-scoped and must have a valid per-video metadata record.
 

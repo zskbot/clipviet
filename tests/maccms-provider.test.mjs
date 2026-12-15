@@ -10,10 +10,13 @@ test("MacCMS play URL parser handles route and episode delimiters", () => {
 });
 
 
-test("MacCMS parser preserves dollar signs inside the media URL and fills an empty episode label", () => {
-  const [item] = parseMacCmsPlayUrl("$https://cdn.example.com/video$token.m3u8");
+test("MacCMS parser uses the final dollar delimiter and fills an empty episode label", () => {
+  const [item] = parseMacCmsPlayUrl("$https://cdn.example.com/video.m3u8");
   assert.equal(item.label, "Tập 1");
-  assert.equal(item.url, "https://cdn.example.com/video$token.m3u8");
+  assert.equal(item.url, "https://cdn.example.com/video.m3u8");
+  const [labelled] = parseMacCmsPlayUrl("Episode$alternate$https://cdn.example.com/video.m3u8");
+  assert.equal(labelled.label, "Episode$alternate");
+  assert.equal(labelled.url, "https://cdn.example.com/video.m3u8");
 });
 
 test("MacCMS providers are opt-in; no unreviewed source is contacted by default", async () => {
