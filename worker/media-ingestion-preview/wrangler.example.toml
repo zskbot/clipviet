@@ -1,0 +1,22 @@
+name = "clipviet-media-ingestion-preview"
+main = "src/index.mjs"
+compatibility_date = "2026-12-08"
+workers_dev = true
+preview_urls = true
+
+[vars]
+ENVIRONMENT = "preview"
+MEDIA_INGESTION_ENABLED = "false"
+CATALOG_API_URL = "https://clipviet-catalog-api-preview.<account-subdomain>.workers.dev"
+
+[[r2_buckets]]
+binding = "MEDIA_BUCKET"
+bucket_name = "clipviet-media-preview"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "clipviet-rights-preview"
+database_id = "dbf5acbc-c2dc-4251-b3c5-29613c9a30d4"
+
+[triggers]
+crons = ["*/5 * * * *"]

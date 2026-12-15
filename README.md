@@ -1,3 +1,4 @@
+![image](https://github.com/user-attachments/assets/340c2fc5-a60d-4328-bcae-2366c8a68d70)
 # ClipViet.live — Video Streaming Platform
 
 ## GitHub Pages deployment (the only publishing target)
@@ -64,3 +65,7 @@ The community video-suggestion form is hosted in Clipform:
 - Responses dashboard: https://app.clipform.io/ce617e6d-4c43-475b-9c9d-d7ee953e3181/forms/3c0b50ba-72f3-426e-a489-36325e012907/responses
 - Embedded on the static and Next.js homepages and Admin screens.
 - Suggestions are reviewed manually. Submission does not grant distribution rights and does not publish or ingest media automatically.
+
+## Direct URL player (Preview)
+
+Open `/watch/direct.html` to play a direct HTTPS HLS (`.m3u8`), MP4, or WebM URL in the browser. Use media you own or are authorized to play. MP4 and WebM use the browser's native video element. HLS.js playback requires the source to allow CORS; Safari on iPhone can use native HLS when available. This client-side player does not proxy, download, store, or bypass source-side access controls.
